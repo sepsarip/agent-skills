@@ -1,6 +1,6 @@
 ---
 name: user-manual-generator
-description: Generate end-user manual books (user guides / panduan pengguna) for web and desktop applications with working Table of Contents hyperlinks, high-DPI auto-captured screenshots, collision-free arrow annotations (avoiding text occlusion), chapter-based figure citations (Figure X.Y / Gambar X.Y), concise bullet points, Roman front-matter numbering, and page numbers in Markdown (.md), Word (.docx), and official PDF (.pdf) formats. Supports task resume, feature gap analysis, legacy import, and non-destructive updates. Do not use for developer API reference documentation, source-code architecture diagrams, or automated video recording.
+description: Generate end-user manual books (user guides / panduan pengguna) for web and desktop apps in Markdown (.md), Word (.docx), and PDF (.pdf) with annotated screenshots and TOC.
 license: MIT
 compatibility: Requires Python 3.9+ stdlib for .md and .docx generation; Pillow or PyCairo (cairo) for annotations; playwright or Browser MCP for live captures; LibreOffice + (pypdf or pdftotext) for automated 2-pass PDF page resolution and official PDF export.
 metadata:
