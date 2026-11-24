@@ -1,9 +1,9 @@
 ---
 name: code-to-business-flow
-description: Use this skill when the user wants to understand what an application or website actually does by reading its source code, then document it as business flows, user journeys, status lifecycles, actors and business rules, with diagrams. Triggers include "explain the business flow of this repo", "explain how this application works end-to-end", reverse-engineering requirements from code, onboarding onto an unfamiliar codebase from a business angle, preparing documentation for stakeholders or a business analyst, or finding out how a feature works end to end, even if the user never says "business flow". Produces a layered Markdown report (short summary first, then per-flow detail), an interactive HTML dashboard with zoomable diagrams, or both. Do not use for code review, bug fixing, API reference generation, or building new features.
+description: Reverse-engineer source code into business flows, user journeys, status lifecycles, actors, and business rules as Markdown and/or HTML reports with diagrams. Use for end-to-end app explanations or stakeholder/BA onboarding. Do not use for code review, bug fixing, or API docs.
 compatibility: Bundled scripts require Python 3.8+ (standard library only, zero pip dependencies). Run in a sandbox whenever available to avoid polluting the host machine. The HTML report loads Mermaid from a CDN, so diagrams need internet when the file is opened.
 metadata:
-  version: "0.1"
+  version: "0.1.0"
 ---
 
 # Code to business flow
