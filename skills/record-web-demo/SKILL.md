@@ -1,6 +1,6 @@
 ---
 name: record-web-demo
-description: Record polished, humanized walkthrough demo videos of web applications in MP4, WebM, or GIF using whatever browser automation runtime and browser binary are already available (Playwright, Puppeteer, or zero-dependency Chromium CDP with Chrome, Edge, Brave, Chromium, or Playwright caches). Use when the user asks to record a web demo, generate a video walkthrough of a web page or web app, capture UI interactions into MP4, WebM, or GIF, or automate browser screen recording for docs, changelogs, and READMEs. Do not use for end-user written manual books (.docx/.pdf), source-code diagrams, or functional regression test suites.
+description: Record polished walkthrough demo videos of web apps in MP4, WebM, or GIF for docs, changelogs, and READMEs. Use for web demo recording or capturing UI interactions.
 license: MIT
 compatibility: Requires Node.js 18+. Automatically reuses installed Playwright, Puppeteer, or zero-dependency Chromium CDP with any available Chromium/Chrome/Edge/Brave/Playwright browser; optional ffmpeg (PATH or Playwright cache) for MP4/GIF/CDP encoding.
 metadata:
