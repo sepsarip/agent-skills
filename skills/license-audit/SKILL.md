@@ -1,6 +1,6 @@
 ---
 name: license-audit
-description: Audits a project's third-party licenses for compliance. Inventories dependencies, packages, fonts, icons, images, vendored code and CDN assets from manifests, lockfiles and source files, checks license compatibility against the project's own license and how it is distributed, and recommends fixes. Use whenever the user asks for a license audit, license compliance check, open source compliance review, third-party license inventory, "can we ship or sell this", "is this dependency safe to use", GPL/AGPL/copyleft risk, attribution or NOTICE requirements, or wants fonts and icons checked for licensing, even if they never say "audit". Do not use for security vulnerability scanning (SAST/DAST), code quality audits, or commercial SaaS API terms of service negotiation. Does not give legal advice.
+description: Audit third-party licenses across dependencies, fonts, icons, and assets for compliance, copyleft risk (GPL/AGPL), attribution/NOTICE needs, and fixes. Use for open-source compliance checks or "can we ship/sell this". Do not use for security (SAST/DAST) or code quality audits.
 license: MIT
 compatibility: Works offline. Python 3.8+ stdlib for bundled scripts (zero pip dependencies required). Web access, when available, is used only to verify licenses that cannot be confirmed from local files.
 metadata:
