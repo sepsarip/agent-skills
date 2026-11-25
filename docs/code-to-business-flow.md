@@ -16,7 +16,7 @@ The **`code-to-business-flow`** skill solves this by enforcing an evidence-backe
 
 - **Evidence-Based Tracing**: Every statement is grounded in concrete code lines or explicitly marked as an inference or unknown business question.
 - **Flexible Output Formats**: Selectable upfront based on stakeholder needs:
-  - `report.md`: Layered Markdown report following [`assets/report-template.md`](assets/report-template.md) for version control and PR reviews.
+  - `report.md`: Layered Markdown report following [`assets/report-template.md`](../skills/code-to-business-flow/assets/report-template.md) for version control and PR reviews.
   - `report.html`: Self-contained interactive single-file HTML dashboard with tab navigation, badge styling, and live-rendered, interactive Mermaid diagrams.
   - **Both**: Produces both documents (default when unstated).
 - **Interactive Visual Models**: Includes journey maps (`flowchart LR`), decision paths (`flowchart TD`), sequence diagrams (`sequenceDiagram`), and state lifecycles (`stateDiagram-v2`), with built-in **zoom in/out, pan/drag, and reset controls**.
@@ -30,7 +30,6 @@ The **`code-to-business-flow`** skill solves this by enforcing an evidence-backe
 ```text
 skills/code-to-business-flow/
 ├── SKILL.md                          # Agent instructions, trigger definitions & rules
-├── README.md                         # Human-readable documentation & script guide
 ├── assets/
 │   ├── report-template.md            # Structural markdown template for reports
 │   └── report-template.html          # HTML shell used by the report renderer
@@ -62,8 +61,8 @@ flowchart TD
 1. **Scope & Format Selection**: Define target directory, specific features, report language, and output format preference (Markdown, Interactive HTML, or Both).
 2. **Map the Repo**: Execute `scan_repo.py` to identify routes, scheduled tasks, background queues, webhooks, and status models.
 3. **Choose Flows**: Select 3 to 7 high-impact flows (state changes, financial impact, handoffs, or headless cron jobs).
-4. **Trace End-to-End**: Follow execution paths from trigger to outcome, consulting [`references/discovery-signals.md`](references/discovery-signals.md) to locate buried policy, validation, and database constraints.
-5. **Write Report**: Populate `report.md` based on [`assets/report-template.md`](assets/report-template.md) across three distinct layers (Summary, Detailed Flows, Technical Detail).
+4. **Trace End-to-End**: Follow execution paths from trigger to outcome, consulting [`references/discovery-signals.md`](../skills/code-to-business-flow/references/discovery-signals.md) to locate buried policy, validation, and database constraints.
+5. **Write Report**: Populate `report.md` based on [`assets/report-template.md`](../skills/code-to-business-flow/assets/report-template.md) across three distinct layers (Summary, Detailed Flows, Technical Detail).
 6. **Validate**: Run `validate_report.py` to confirm that every `path:line` citation exists and that all Mermaid blocks conform to diagram specifications.
 7. **Render**: When HTML or Both is requested, run `render_report.py` to compile `report.md` into `report.html` with zoomable/pannable diagrams.
 8. **Handover**: Present output file path(s) and highlight unresolved `[UNKNOWN]` questions for business owners.

@@ -1,7 +1,10 @@
 ---
 name: urs-generator
 description: Generate industry-standard User Requirement Specification (URS) documents conforming to ISO/IEC/IEEE 29148, EARS, and the QUS Framework from raw inputs, complete with deterministic linter validation and interactive Markdown + HTML outputs.
-version: 1.0.0
+license: MIT
+compatibility: Python 3.8+ (stdlib)
+metadata:
+  version: "0.1.0"
 ---
 
 # URS Generator — 7-Step Agent Execution SOP

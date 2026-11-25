@@ -1,7 +1,10 @@
 ---
 name: dataflow-generator
 description: Generates verified Data Flow Diagram (DFD) Level 0 & Level 1 specifications, Data Dictionaries, and STRIDE/xDECAF security profiles from URS documents or raw inputs, backed by deterministic graph topology validation.
-version: 1.0.0
+license: MIT
+compatibility: Python 3.8+ (stdlib)
+metadata:
+  version: "0.1.0"
 ---
 
 # Dataflow Generator — 4-Pass Agent Execution SOP

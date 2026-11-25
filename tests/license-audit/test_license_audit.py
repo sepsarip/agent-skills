@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 # Add scripts directory to sys.path
-SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "scripts"
+SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "skills" / "license-audit" / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 import scan_licenses

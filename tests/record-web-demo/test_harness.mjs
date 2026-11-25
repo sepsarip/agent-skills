@@ -19,10 +19,10 @@ import {
   normalizeSegments,
   recordDemo,
   transcodeVideo,
-} from '../scripts/demo-harness.mjs';
+} from '../../skills/record-web-demo/scripts/demo-harness.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const HARNESS_CLI = path.resolve(__dirname, '../scripts/demo-harness.mjs');
+const HARNESS_CLI = path.resolve(__dirname, '../../skills/record-web-demo/scripts/demo-harness.mjs');
 
 test('CLI --help exits 0 and prints usage', () => {
   const res = spawnSync(process.execPath, [HARNESS_CLI, '--help'], { encoding: 'utf8' });

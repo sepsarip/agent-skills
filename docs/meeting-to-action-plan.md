@@ -25,7 +25,6 @@ The `meeting-to-action-plan` skill solves this using a **Locate-then-Extract** a
 ```text
 skills/meeting-to-action-plan/
 ├── SKILL.md                              # Agent instructions, trigger definitions & rules
-├── README.md                             # Human-readable documentation & script guide
 ├── assets/
 │   ├── meeting-report-template.md        # Structural Markdown & JSON schema template
 │   └── meeting-report-template.html      # Interactive HTML shell with audio seek & .ics export

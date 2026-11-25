@@ -18,10 +18,14 @@ A collection of modular skills for AI coding agents.
 
 | Skill | Version | Compatibility | Description | Docs |
 |---|---|---|---|---|
-| [`license-audit`](skills/license-audit/SKILL.md) | `0.2.0` | Python 3.8+ (stdlib), offline-first | Audits third-party dependency and asset licenses, checks compatibility against project distribution models, identifies copyleft/IP risks, and generates actionable remediation reports. | [Guide](skills/license-audit/README.md) |
-| [`code-to-business-flow`](skills/code-to-business-flow/SKILL.md) | `0.1.0` | Python 3.8+ (stdlib) | Reverse-engineers application source code into business flows, user journeys, status lifecycles, and business rules with evidence tags and Mermaid diagrams. | [Guide](skills/code-to-business-flow/README.md) |
-| [`record-web-demo`](skills/record-web-demo/SKILL.md) | `0.3.0` | Node.js 18+ (Playwright, Puppeteer, or Chromium + ffmpeg) | Automates recording web application UI walkthroughs into MP4, WebM, or GIF using installed browser runtimes/binaries with dynamic vector cursors, click ripples, speed ramping, optional auto-zoom, and step narration. | [Guide](skills/record-web-demo/README.md) |
-| [`user-manual-generator`](skills/user-manual-generator/SKILL.md) | `0.3.0` | Python 3.9+ (stdlib) | Generates publication-ready end-user manuals (.md, .docx, .pdf) with clickable Table of Contents, standard A4 layout, high-DPI screenshots, collision-free arrows, and feature gap analysis. | [Guide](skills/user-manual-generator/README.md) |
+| [`code-to-business-flow`](skills/code-to-business-flow/SKILL.md) | `0.1.0` | Python 3.8+ (stdlib) | Reverse-engineers application source code into business flows, user journeys, status lifecycles, and business rules with evidence tags and Mermaid diagrams. | [Guide](docs/code-to-business-flow.md) |
+| [`dataflow-generator`](skills/dataflow-generator/SKILL.md) | `0.1.0` | Python 3.8+ (stdlib) | Generates verified Data Flow Diagram (DFD) Level 0 & Level 1 specifications, Data Dictionaries, and STRIDE/xDECAF security profiles from URS documents or raw inputs. | [Guide](docs/dataflow-generator.md) |
+| [`license-audit`](skills/license-audit/SKILL.md) | `0.2.0` | Python 3.8+ (stdlib), offline-first | Audits third-party dependency and asset licenses, checks compatibility against project distribution models, identifies copyleft/IP risks, and generates actionable remediation reports. | [Guide](docs/license-audit.md) |
+| [`meeting-to-action-plan`](skills/meeting-to-action-plan/SKILL.md) | `0.1.0` | Python 3.8+ (stdlib) | Extracts timestamp-grounded decisions, state-resolved action plans (JSON + RACI), human-in-the-loop triage queues, and cognitive-friendly calendar schedules from meeting transcripts. | [Guide](docs/meeting-to-action-plan.md) |
+| [`pitch-deck-generator`](skills/pitch-deck-generator/SKILL.md) | `0.1.0` | Python 3.8+ (stdlib) | Transforms raw startup ideas, PRDs, or repositories into investor-ready 10-12 slide pitch decks (Marp Markdown and interactive HTML) grounded in VC benchmarks. | [Guide](docs/pitch-deck-generator.md) |
+| [`record-web-demo`](skills/record-web-demo/SKILL.md) | `0.3.0` | Node.js 18+ (Playwright, Puppeteer, or Chromium + ffmpeg) | Automates recording web application UI walkthroughs into MP4, WebM, or GIF using installed browser runtimes/binaries with dynamic vector cursors, click ripples, speed ramping, optional auto-zoom, and step narration. | [Guide](docs/record-web-demo.md) |
+| [`urs-generator`](skills/urs-generator/SKILL.md) | `0.1.0` | Python 3.8+ (stdlib) | Generates User Requirement Specification (URS) documents conforming to ISO/IEC/IEEE 29148, EARS, and the QUS Framework with deterministic linter validation. | [Guide](docs/urs-generator.md) |
+| [`user-manual-generator`](skills/user-manual-generator/SKILL.md) | `0.3.0` | Python 3.9+ (stdlib) | Generates publication-ready end-user manuals (.md, .docx, .pdf) with clickable Table of Contents, standard A4 layout, high-DPI screenshots, collision-free arrows, and feature gap analysis. | [Guide](docs/user-manual-generator.md) |
 
 ---
 
@@ -29,13 +33,13 @@ A collection of modular skills for AI coding agents.
 
 ```text
 agent-skills/
+├── .github/workflows/ci.yml   # Frontmatter validation & test CI
 ├── LICENSE
 ├── README.md
-└── skills/
-    ├── code-to-business-flow/
-    ├── license-audit/
-    ├── record-web-demo/
-    └── user-manual-generator/
+├── docs/                      # Per-skill human-facing guides (<skill>.md)
+├── scripts/                   # Repository validation scripts
+├── tests/                     # Unit & integration tests (<skill>/)
+└── skills/                    # Runtime-only skill packages (<skill>/)
 ```
 
 ---
@@ -49,9 +53,13 @@ You can install skills directly into your project or agent environment using the
 npx skills add sepsarip/agent-skills
 
 # Or install a specific skill
-npx skills add sepsarip/agent-skills --skill license-audit
 npx skills add sepsarip/agent-skills --skill code-to-business-flow
+npx skills add sepsarip/agent-skills --skill dataflow-generator
+npx skills add sepsarip/agent-skills --skill license-audit
+npx skills add sepsarip/agent-skills --skill meeting-to-action-plan
+npx skills add sepsarip/agent-skills --skill pitch-deck-generator
 npx skills add sepsarip/agent-skills --skill record-web-demo
+npx skills add sepsarip/agent-skills --skill urs-generator
 npx skills add sepsarip/agent-skills --skill user-manual-generator
 ```
 
@@ -81,6 +89,26 @@ Once installed, your agent will discover the skill automatically based on your p
 >
 > *(Activates `user-manual-generator`)*
 
+**User Requirement Specification (URS):**
+> *"Draft an ISO 29148 / EARS User Requirement Specification from these project notes."*
+>
+> *(Activates `urs-generator`)*
+
+**Data Flow Diagram & Security Profile:**
+> *"Generate a DFD Level 0 & Level 1 specification with STRIDE threat model from this URS."*
+>
+> *(Activates `dataflow-generator`)*
+
+**Meeting Transcript to Action Plan:**
+> *"Extract decisions, RACI action items, and a follow-up schedule from this meeting transcript."*
+>
+> *(Activates `meeting-to-action-plan`)*
+
+**Investor Pitch Deck:**
+> *"Turn this PRD/repo into a 10-12 slide investor pitch deck in Markdown and HTML."*
+>
+> *(Activates `pitch-deck-generator`)*
+
 ---
 
 ## 🧩 Adding a New Skill
@@ -90,10 +118,12 @@ Each skill resides in its own directory under `skills/<skill-name>/`:
 ```text
 skills/<skill-name>/
 ├── SKILL.md          # Core skill definition and workflow (required)
-├── README.md         # Human-readable guide and usage documentation (recommended)
 ├── scripts/          # Helper scripts executable by the agent (optional)
-└── references/       # Additional documentation or templates (optional)
+├── references/       # Additional documentation (optional)
+└── assets/           # Output templates (optional)
 ```
+
+Human-facing guides live in `docs/<skill-name>.md`, and automated tests live in `tests/<skill-name>/`.
 
 ### `SKILL.md` Specification
 

@@ -33,11 +33,8 @@ The **`record-web-demo`** skill provides a reusable, offline-first runtime (`scr
 ```text
 skills/record-web-demo/
 ├── SKILL.md                    # Core agent workflow and API reference
-├── README.md                   # Human-readable guide & examples
 ├── scripts/
 │   └── demo-harness.mjs        # Offline discovery, multi-engine runner & FFmpeg transcoder
-└── tests/
-    └── test_harness.mjs        # Node built-in unit & end-to-end tests
 ```
 
 ---
@@ -128,7 +125,6 @@ node skills/record-web-demo/scripts/demo-harness.mjs --transcode raw.webm \
 ## 🧪 Running Tests
 
 ```bash
-node --test skills/record-web-demo/tests/test_harness.mjs
 ```
 
 ---
@@ -145,5 +141,5 @@ node --test skills/record-web-demo/tests/test_harness.mjs
 
 ## 📄 License
 
-Distributed under the [MIT License](../../LICENSE).
+Distributed under the [MIT License](../LICENSE).
 Dynamic vector cursors are adapted from [Tabler Icons](https://github.com/tabler/tabler-icons) (MIT License).

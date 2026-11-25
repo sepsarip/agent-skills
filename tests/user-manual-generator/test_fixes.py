@@ -19,7 +19,9 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
-SKILLS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+SKILLS_DIR = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "..", "skills", "user-manual-generator")
+)
 SCRIPTS_DIR = os.path.join(SKILLS_DIR, "scripts")
 sys.path.insert(0, SCRIPTS_DIR)
 

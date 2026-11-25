@@ -25,7 +25,6 @@ The `pitch-deck-generator` skill solves this by enforcing a disciplined, evidenc
 ```text
 skills/pitch-deck-generator/
 ├── SKILL.md                          # Agent instructions, trigger definitions & rules
-├── README.md                         # Human-readable documentation & script guide
 ├── assets/
 │   ├── deck-template.md              # 12-slide Marp Markdown structural template
 │   └── deck-template.html            # Interactive HTML presentation shell

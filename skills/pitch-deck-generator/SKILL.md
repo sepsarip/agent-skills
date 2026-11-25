@@ -1,7 +1,10 @@
 ---
 name: pitch-deck-generator
 description: Transform raw startup ideas, PRDs, or repositories into investor-ready 10-12 slide pitch decks (Marp Markdown and interactive HTML) grounded in Sequoia, Y Combinator, and DocSend benchmarks.
-version: 1.0.0
+license: MIT
+compatibility: Python 3.8+ (stdlib)
+metadata:
+  version: "0.1.0"
 ---
 
 # Pitch Deck Generator (`pitch-deck-generator`)

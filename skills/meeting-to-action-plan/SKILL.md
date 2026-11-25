@@ -1,7 +1,10 @@
 ---
 name: meeting-to-action-plan
 description: Extract timestamp-grounded decisions, state-resolved action plans (JSON + RACI), human-in-the-loop triage queues, and cognitive-friendly calendar schedules from meeting transcripts.
-version: 1.0.0
+license: MIT
+compatibility: Python 3.8+ (stdlib)
+metadata:
+  version: "0.1.0"
 ---
 
 # Meeting to Action Plan & Scheduler (`meeting-to-action-plan`)

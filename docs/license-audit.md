@@ -28,7 +28,6 @@ The **`license-audit`** skill provides AI coding agents with a rigorous, evidenc
 
 ```text
 skills/license-audit/
-├── README.md                          # Human-readable documentation & reference guide
 ├── SKILL.md                           # Core agent workflow, frontmatter & step-by-step instructions
 ├── assets/
 │   └── report-template.md             # Standardized Markdown report template for LICENSE-AUDIT.md
@@ -38,8 +37,6 @@ skills/license-audit/
 ├── scripts/
 │   ├── scan_licenses.py               # Deterministic Python 3 stdlib scanner for manifests, lockfiles & assets
 │   └── validate_report.py             # Deterministic Markdown report schema validator
-└── tests/
-    └── test_license_audit.py          # Regression & unit tests for bundled scripts
 ```
 
 ---

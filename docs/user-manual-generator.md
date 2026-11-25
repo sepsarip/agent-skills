@@ -23,7 +23,6 @@ The **`user-manual-generator`** skill gives AI coding agents a structured, deter
 ```text
 skills/user-manual-generator/
 ├── SKILL.md                          # Core agent instructions and workflow
-├── README.md                         # Human-readable documentation
 ├── references/
 │   ├── copywriting-and-layout.md     # Copywriting guidelines, figure captions, and spec schema
 │   ├── maintenance-workflow.md       # Task continuation, feature discovery, and renumbering
@@ -35,8 +34,6 @@ skills/user-manual-generator/
 │   ├── annotate_cairo.py             # Direct PyCairo vector arrow, badge, and dashed box engine
 │   ├── embed_images.py               # OpenXML media embedder and A4 image dimension constrainer
 │   └── build_manual.py               # Two-pass Markdown, OpenXML Word, and official PDF compiler
-└── tests/
-    └── test_fixes.py                 # Automated unit and integration test suite
 ```
 
 ---

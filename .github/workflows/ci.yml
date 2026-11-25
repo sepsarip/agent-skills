@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            python3-cairo \
+            libreoffice-writer \
+            poppler-utils \
+            ffmpeg
+
+      - name: Validate SKILL.md contracts and README sync
+        run: python3 scripts/validate_skills.py
+
+      - name: Run Python unit tests
+        run: |
+          python3 -m unittest discover -s tests/license-audit -v
+          python3 -m unittest discover -s tests/user-manual-generator -v
+
+      - name: Run Node.js tests
+        run: node --test tests/record-web-demo/test_harness.mjs
