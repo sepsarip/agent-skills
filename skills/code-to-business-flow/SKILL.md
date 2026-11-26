@@ -1,6 +1,7 @@
 ---
 name: code-to-business-flow
 description: Reverse-engineer source code into business flows, user journeys, status lifecycles, actors, and business rules as Markdown and/or HTML reports with diagrams. Use for end-to-end app explanations or stakeholder/BA onboarding. Do not use for code review, bug fixing, or API docs.
+license: MIT
 compatibility: Bundled scripts require Python 3.8+ (standard library only, zero pip dependencies). Run in a sandbox whenever available to avoid polluting the host machine. The HTML report loads Mermaid from a CDN, so diagrams need internet when the file is opened.
 metadata:
   version: "0.1.0"
