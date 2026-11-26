@@ -144,7 +144,11 @@ test('recordDemo end-to-end with auto driver (static-bar, zoom, locator, type, M
       await demo.showStep('Step 2: Submit sign-in form', { mode: 'floating' });
       const btn = demo.page.getByRole ? demo.page.getByRole('button', { name: 'Continue' }) : '#submit-btn';
       await demo.withSpeedRamp(() => demo.moveAndClick(btn));
-      const statusText = await demo.page.locator('#status').textContent();
+      const statusText = demo.page.locator
+        ? await demo.page.locator('#status').textContent()
+        : demo.page.$eval
+          ? await demo.page.$eval('#status', (el) => el.textContent)
+          : await demo.page.evalFn(`document.getElementById('status').textContent`);
       assert.equal(statusText, 'Signed in: alex@example.com');
       await demo.pause(350);
     }));
@@ -188,6 +192,52 @@ test('recordDemo works with zero-dep native-cdp driver when Playwright/Puppeteer
     assert.match(result.driver, /^native-cdp:/);
     assert.ok(fs.statSync(outMp4).size > 1000);
     assert.equal(fs.existsSync(stagingDir), false);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('runWithNativeCdp terminates spawned browser process on DevTools startup timeout', async () => {
+  if (process.platform === 'win32') return;
+  const env = discoverEnvironment();
+  if (!env.ffmpeg.available) return;
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rwd-cdp-timeout-'));
+  const stagingDir = path.join(tmpDir, '.temp');
+  const pidFile = path.join(tmpDir, 'fake-chrome.pid');
+  const fakeBin = path.join(tmpDir, 'fake-chrome.sh');
+  fs.writeFileSync(fakeBin, `#!/bin/sh\necho $$ > ${JSON.stringify(pidFile)}\nexec sleep 30\n`, { mode: 0o755 });
+
+  try {
+    await assert.rejects(
+      () => recordDemo({
+        url: 'about:blank',
+        output: path.join(tmpDir, 'out.mp4'),
+        driver: 'native-cdp',
+        executablePath: fakeBin,
+        cdpTimeoutMs: 250,
+        stagingDir,
+      }, async () => {}),
+      /Timed out waiting for CDP DevTools URL/
+    );
+
+    const pid = Number(fs.readFileSync(pidFile, 'utf8').trim());
+    assert.ok(Number.isInteger(pid) && pid > 0);
+    let alive = true;
+    for (let i = 0; i < 20; i++) {
+      try {
+        process.kill(pid, 0);
+        await new Promise((r) => setTimeout(r, 50));
+      } catch (err) {
+        if (err.code === 'ESRCH') {
+          alive = false;
+          break;
+        }
+        throw err;
+      }
+    }
+    assert.equal(alive, false, `spawned process ${pid} should be terminated on timeout`);
+    assert.equal(fs.existsSync(stagingDir), false, 'stagingDir should be cleaned up');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

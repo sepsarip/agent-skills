@@ -982,7 +982,7 @@ function openWsClient(wsUrl) {
       resolve({
         send: (str) => sendFrame(str, 0x1),
         onMessage: (fn) => listeners.add(fn),
-        close: () => socket.end(),
+        close: () => socket.destroy(),
       });
     });
     req.on('error', reject);
@@ -1016,52 +1016,62 @@ async function runWithNativeCdp(env, options, scenarioFn, stagingDir) {
     'about:blank',
   ];
 
-  const proc = spawn(chromium.path, spawnArgs, { stdio: ['ignore', 'pipe', 'pipe'] });
-  const wsUrl = await new Promise((resolve, reject) => {
-    let errBuf = '';
-    const timer = setTimeout(() => reject(new Error(`Timed out waiting for CDP DevTools URL.\n${errBuf}`)), 10000);
-    proc.stderr.on('data', (chunk) => {
-      errBuf += chunk.toString();
-      const m = errBuf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-      if (m) {
-        clearTimeout(timer);
-        resolve(m[1]);
-      }
-    });
-    proc.on('exit', (code) => {
-      clearTimeout(timer);
-      reject(new Error(`Chromium exited (${code}) before opening DevTools:\n${errBuf}`));
-    });
+  const proc = spawn(chromium.path, spawnArgs, {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    detached: process.platform !== 'win32',
   });
-
-  const ws = await openWsClient(wsUrl);
-  let nextId = 1;
-  const pending = new Map();
-  const eventHandlers = new Map();
-  ws.onMessage((raw) => {
-    const msg = JSON.parse(raw);
-    if (msg.id && pending.has(msg.id)) {
-      const { resolve, reject } = pending.get(msg.id);
-      pending.delete(msg.id);
-      if (msg.error) reject(new Error(msg.error.message));
-      else resolve(msg.result);
-    } else if (msg.method && eventHandlers.has(msg.method)) {
-      for (const h of eventHandlers.get(msg.method)) h(msg.params, msg.sessionId);
-    }
-  });
-
-  const cdp = (method, params = {}, sessionId = undefined) => new Promise((resolve, reject) => {
-    const id = nextId++;
-    pending.set(id, { resolve, reject });
-    const payload = sessionId ? { id, method, params, sessionId } : { id, method, params };
-    ws.send(JSON.stringify(payload));
-  });
-  const onEvent = (method, fn) => {
-    if (!eventHandlers.has(method)) eventHandlers.set(method, []);
-    eventHandlers.get(method).push(fn);
-  };
+  let ws = null;
 
   try {
+    const startupTimeoutMs = options.cdpTimeoutMs ?? 30000;
+    const wsUrl = await new Promise((resolve, reject) => {
+      let errBuf = '';
+      let settled = false;
+      const done = (fn, val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        fn(val);
+      };
+      const timer = setTimeout(() => done(reject, new Error(`Timed out waiting for CDP DevTools URL.\n${errBuf}`)), startupTimeoutMs);
+      proc.stderr.on('data', (chunk) => {
+        errBuf += chunk.toString();
+        const m = errBuf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+        if (m) done(resolve, m[1]);
+      });
+      proc.on('error', (err) => done(reject, err));
+      proc.on('exit', (code) => {
+        done(reject, new Error(`Chromium exited (${code}) before opening DevTools:\n${errBuf}`));
+      });
+    });
+
+    ws = await openWsClient(wsUrl);
+    let nextId = 1;
+    const pending = new Map();
+    const eventHandlers = new Map();
+    ws.onMessage((raw) => {
+      const msg = JSON.parse(raw);
+      if (msg.id && pending.has(msg.id)) {
+        const { resolve, reject } = pending.get(msg.id);
+        pending.delete(msg.id);
+        if (msg.error) reject(new Error(msg.error.message));
+        else resolve(msg.result);
+      } else if (msg.method && eventHandlers.has(msg.method)) {
+        for (const h of eventHandlers.get(msg.method)) h(msg.params, msg.sessionId);
+      }
+    });
+
+    const cdp = (method, params = {}, sessionId = undefined) => new Promise((resolve, reject) => {
+      const id = nextId++;
+      pending.set(id, { resolve, reject });
+      const payload = sessionId ? { id, method, params, sessionId } : { id, method, params };
+      ws.send(JSON.stringify(payload));
+    });
+    const onEvent = (method, fn) => {
+      if (!eventHandlers.has(method)) eventHandlers.set(method, []);
+      eventHandlers.get(method).push(fn);
+    };
+
     const { targetInfos } = await cdp('Target.getTargets');
     const pageTarget = targetInfos.find((t) => t.type === 'page') || (await cdp('Target.createTarget', { url: 'about:blank' }));
     const targetId = pageTarget.targetId;
@@ -1190,8 +1200,23 @@ async function runWithNativeCdp(env, options, scenarioFn, stagingDir) {
 
     return { rawVideoPath, fastSegments: session.fastSegments, driver: adapter.driverName };
   } finally {
-    ws.close();
-    proc.kill('SIGTERM');
+    ws?.close();
+    proc.stdout?.destroy();
+    proc.stderr?.destroy();
+    if (proc.exitCode === null && proc.signalCode === null) {
+      const killTree = (sig) => {
+        try {
+          if (process.platform !== 'win32' && proc.pid) process.kill(-proc.pid, sig);
+          else proc.kill(sig);
+        } catch { /* already exited */ }
+      };
+      killTree('SIGTERM');
+      const forceTimer = setTimeout(() => {
+        if (proc.exitCode === null && proc.signalCode === null) killTree('SIGKILL');
+      }, 2000);
+      forceTimer.unref();
+    }
+    proc.unref();
   }
 }
 
@@ -1207,6 +1232,7 @@ export async function recordDemo(options, scenarioFn) {
     executablePath: options.executablePath || null,
     stagingDir: path.resolve(options.stagingDir || DEFAULT_STAGING_DIR),
     keepTemp: Boolean(options.keepTemp),
+    cdpTimeoutMs: options.cdpTimeoutMs,
   };
 
   const env = discoverEnvironment();

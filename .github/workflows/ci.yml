@@ -8,6 +8,7 @@ on:
 jobs:
   validate-and-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
@@ -33,4 +34,4 @@ jobs:
           python3 -m unittest discover -s tests/user-manual-generator -v
 
       - name: Run Node.js tests
-        run: node --test tests/record-web-demo/test_harness.mjs
+        run: node --test --test-timeout=120000 tests/record-web-demo/test_harness.mjs
