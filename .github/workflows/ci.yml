@@ -30,6 +30,7 @@ jobs:
 
       - name: Run Python unit tests
         run: |
+          python3 -m unittest discover -s tests/code-to-business-flow -v
           python3 -m unittest discover -s tests/license-audit -v
           python3 -m unittest discover -s tests/user-manual-generator -v
 
