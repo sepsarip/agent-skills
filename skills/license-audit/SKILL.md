@@ -53,7 +53,7 @@ The same dependency can be completely permissible in an internal tool and a crit
 Run the bundled scanner from the repository root to deterministically inventory manifests, lockfiles, and non-package digital assets:
 
 ```bash
-python3 skills/license-audit/scripts/scan_licenses.py . --format json
+python3 scripts/scan_licenses.py . --format json
 ```
 
 The script extracts declared components across npm, Python, PHP, Rust, Go, and identifies digital media (fonts, icons, license texts).
@@ -136,7 +136,7 @@ Generate the report adhering strictly to the schema in `assets/report-template.m
 Run the deterministic validation script to verify that the report satisfies schema requirements, contains valid SPDX confidence ratings, and has no missing sections:
 
 ```bash
-python3 skills/license-audit/scripts/validate_report.py LICENSE-AUDIT.md
+python3 scripts/validate_report.py LICENSE-AUDIT.md
 ```
 
 - If validation passes (`[OK] Report successfully passed validation`), conclude the audit and present the summary to the user.
