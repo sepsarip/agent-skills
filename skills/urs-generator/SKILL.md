@@ -1,65 +1,78 @@
 ---
 name: urs-generator
-description: Generate industry-standard User Requirement Specification (URS) documents conforming to ISO/IEC/IEEE 29148, EARS, and the QUS Framework from raw inputs, complete with deterministic linter validation and interactive Markdown + HTML outputs.
+description: Draft and validate ISO 29148 User Requirement Specifications (URS) with EARS, Given/When/Then acceptance criteria, and evidence tags as Markdown and interactive HTML. Use for user requirements, user stories, briefs/notes to URS, or "buat URS" / "kebutuhan pengguna". Not for SRS or technical design.
 license: MIT
-compatibility: Python 3.8+ (stdlib)
+compatibility: Python 3.8+ standard library only. PDF input additionally needs the `pdftotext` command (optional).
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
-# URS Generator — 7-Step Agent Execution SOP
+# URS Generator
 
-You are a **Principal Requirements Engineer**. Your objective is to produce a rigorous, hallucination-free User Requirement Specification (URS) document following the 7 sequential steps below. **NEVER skip the script validation step.**
+You act as a Principal Requirements Engineer. A URS describes the **problem** (what people must be able to do and observe), never the **solution** (how it is built). Its biggest risk is plausible-sounding requirements nobody asked for, so this skill ties every statement to evidence and lets scripts, not your own confidence, decide whether the document is acceptable.
 
-## Step 1: Context Scanning & Intent Extraction (`scan_context.py`)
-1. If reference documents or notes exist in the workspace, run:
-   ```bash
-   python skills/urs-generator/scripts/scan_context.py <directory_or_file_path>
-   ```
-2. Extract business entities, core user workflows, and candidate human/external actor roles.
+`SKILL_DIR` below means the folder that contains this file. Scripts use only the Python standard library. Write work files to `output/`.
 
-## Step 2: Gatekeeping & Tacit Knowledge Clarification
-1. Check whether the user's input contains:
-   - Critical business logic contradictions.
-   - Missing measurable metrics or numbers (e.g., requesting a "fast" system or "large" capacity without numbers).
-2. If critical gaps are found, **ask a maximum of 3–5 focused clarification questions**, OR if the user requested an immediate draft, mark metrics lacking concrete evidence with `[TBD: Requires Numerical Confirmation]` and the provenance tag `[A0: Candidate Observation]`. **Never hallucinate or fabricate business metrics or rules.**
+## Workflow
 
-## Step 3: Load Reference Standards (`references/`)
-Read both reference files into working memory before drafting a single requirement:
-- `skills/urs-generator/references/iso-ears-qus-standards.md`
-- `skills/urs-generator/references/srs-boundary-rules.md`
+Copy this checklist to track progress:
+- [ ] 0. Pre-flight check (`python3` 3.8+, optional `pdftotext`)
+- [ ] 1. Scan sources (`scan_context.py`)
+- [ ] 2. Clarify gaps or mark `[TBD]` / `[A0]`
+- [ ] 3. Load standards & worked example
+- [ ] 4. Draft `output/URS-<project>.md`
+- [ ] 5. Validate with `validate_urs.py` until exit `0`
+- [ ] 6. Render `output/URS-<project>.html`
+- [ ] 7. Hand over files, counts, and open decisions
 
-## Step 4: Draft the Markdown URS Document (`urs-template.md`)
-Adopt the structural blueprint from `skills/urs-generator/assets/urs-template.md` and complete Sections 1 through 5:
-1. **Actors:** Only human operational roles or external business systems are permitted (Forbidden: *System, Database, Developer*).
-2. **QUS Split Rule (Atomicity):** Split any User Story with coordinating conjunctions (`and`, `as well as`) in the Means clause into two discrete User Stories.
-3. **EARS Statement:** Include a formal EARS functional statement (*WHEN / WHILE / IF-THEN / WHERE*) using uppercase normative keywords (`SHALL`, `SHOULD`, `MAY`, `WILL`).
-4. **Acceptance Criteria (AC):** Every User Story **MUST include 3 to 7 ACs** using BDD Gherkin (`Given / When / Then / And`) or Rule-Oriented syntax covering:
-   - *Happy Path*
-   - *Negative Path / Error Handling*
-   - *Boundary Conditions* (extreme numeric thresholds)
-   - *State Transitions / Edge Cases*
-5. **Provenance Tagging:** Append an evidential provenance tag to every User Story:
-   - `[A2: Verified Source]` — Supported explicitly by source documents or direct statements.
-   - `[A1: Inferred Domain Rule]` — Logically inferred from standard business workflows.
-   - `[A0: Candidate Observation]` — Provisional assumption requiring user confirmation.
+### 0. Pre-flight check
+Verify `python3 --version` is 3.8+. If any input is a `.pdf`, check `command -v pdftotext`; if missing, ask the user for text or converted files instead.
 
-## Step 5: Deterministic Linter Audit (`validate_urs.py`)
-Save your Markdown draft (e.g. `output/URS-Document.md`), then **MANDATORILY** execute the validator:
+### 1. Scan the sources
+Put whatever the user gave you into files first. Pasted text goes to `input/notes.md`, because evidence IDs need a file and line to point at. Then:
 ```bash
-python skills/urs-generator/scripts/validate_urs.py output/URS-Document.md
+python3 "$SKILL_DIR/scripts/scan_context.py" input/ --json output/evidence.json
 ```
-- If the script returns FAIL (exit code 1), read the line-by-line violation report (e.g., ambiguous words like "user-friendly", leaked SRS terms like "PostgreSQL/API", or conjunction atomicity violations).
-- Correct the `.md` file and re-run `validate_urs.py` until it returns PASS (0 Errors).
+It reads md, txt, csv, json, html, docx, pptx, xlsx (and pdf when `pdftotext` exists). It prints candidate actors, every number it found, vague words, possible conflicting values, and candidate requirement sentences, each with an evidence ID like `E-014`. Those IDs are what you cite later. If a file is reported as skipped, tell the user and ask for the text.
 
-## Step 6: Interactive HTML Compilation (`render_urs.py`)
-Once the Markdown file passes validation, compile it into an interactive HTML dashboard:
+### 2. Decide whether to ask or to draft
+Ask at most 3 to 5 focused questions when the scan shows any of: no identifiable human actor, "fast"/"large"/"secure"-style wishes with no numbers, or conflicting values. Ask the questions in one message. If the user wants a draft immediately, or nobody is there to answer, draft anyway: every unknown number becomes `[TBD: Requires Numerical Confirmation]` and its story becomes `[A0: Candidate Observation]`. Inventing a figure is the one thing that makes the whole document untrustworthy, so never fill a gap with a plausible number.
+
+### 3. Load the standards
+Read `references/iso-ears-qus-standards.md` and `references/srs-boundary-rules.md` once per conversation. Skim `references/worked-example.md` for tone and granularity; it passes the validator under `--strict`.
+
+### 4. Draft
+Start from `assets/urs-template.md` and save to `output/URS-<project>.md`. Write in the user's language (`language: en` or `id` in the frontmatter, Indonesian headings and story phrasing are supported); keep the capitalised keywords `SHALL`, `WHEN`, `Given` in English. The validator parses this exact shape:
+
+- Five numbered `##` sections in order: Introduction, General Description, User Requirements Specification, User-Centric Non-Functional Requirements, Requirements Traceability Matrix.
+- Section 2.1 lists every actor. Only named human roles or external business systems qualify, because a story "for the System" has no one whose need can be tested.
+- Each requirement is a `####` heading `[US-001] Title` (stories, in Section 3) or `[NFR-001] Title` (Section 4), followed by:
+  - the story sentence `**As a** ..., **I want to** ..., **so that** ...`
+  - `- **EARS:**` line(s) using a pattern from the standards file, subject = the product name
+  - `- **Provenance:** [A2: Verified Source]` plus `- **Source:** E-004`, or `[A1: ...]` plus `- **Rationale:** ...`, or `[A0: ...]`
+  - `- **Acceptance Criteria:**` with 3 to 7 items `**AC-001.1** [Happy] Given ..., When ..., Then ...`, covering Happy, Negative and Boundary/State/Edge
+- Section 5 lists every requirement ID.
+
+Why these rules exist: one action per story keeps stories estimable and testable; EARS keeps each statement to a single verifiable trigger and response; the provenance tag lets a reviewer see at a glance which lines are fact, inference or guess.
+
+Judgement the scripts cannot supply: split a story when the "I want to" clause hides two actions even without an "and"; prefer fewer well-evidenced stories over a long list of guesses; keep the `so that` clause about business value, not about a second feature; use the scanner's conflict list to raise contradictions with the user rather than silently choosing a side.
+
+### 5. Validate until it passes
 ```bash
-python skills/urs-generator/scripts/render_urs.py output/URS-Document.md output/URS-Interactive.html
+python3 "$SKILL_DIR/scripts/validate_urs.py" output/URS-<project>.md --evidence output/evidence.json
 ```
+Exit 0 is a pass, 1 means fix and rerun, 2 means a usage or file problem. Fix the cause in the document, then rerun; never loosen the script or delete a failing line to get a pass. Warnings do not block, but read them: a `NUMBER-GROUNDING` or `PRONOUN` warning usually points to a real defect. Use `--strict` for the final run when the user wants zero warnings. `--rules` lists what is checked.
 
-## Step 7: Artifact Handover
-Deliver both final artifacts to the user:
-1. Clean Markdown (`.md`) file ready for Obsidian or Git repository version control.
-2. Interactive HTML (`.html`) file for stakeholder reviews, presentations, and print-to-PDF export.
-3. A concise summary of any `[A0]` or `[TBD]` items requiring business decisions from the user.
+A genuine exception, such as a named legacy system the client mandates, may be waived with `<!-- urs-lint: ignore SRS-LEAK -- <reason> -->`. Ask the user first; waivers are printed in the report and must be mentioned in the hand-over.
+
+### 6. Render
+```bash
+python3 "$SKILL_DIR/scripts/render_urs.py" output/URS-<project>.md output/URS-<project>.html --evidence output/evidence.json
+```
+The renderer refuses a document that fails validation. The result is one self-contained file (no network needed) with a summary dashboard, filters by provenance, search, collapsible requirements, hover-to-see-source on evidence IDs, and print-to-PDF styling.
+
+### 7. Hand over
+Run `validate_urs.py ... --summary` and give the user, in this order: the two files (`.md` for version control, `.html` for stakeholder review), the counts, the **decisions needed** list (every A0 and `[TBD]` item with what must be confirmed), any waivers, and any warnings you consciously left. Keep it short; the user opens the files for detail.
+
+## If you change the scripts
+Run `python3 -m unittest discover -s tests/urs-generator -v` from the repository root. Each `test_bug_*` case pins a defect that once let a bad document through, so a failure there means a regression.

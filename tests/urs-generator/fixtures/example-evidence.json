@@ -1,0 +1,5 @@
+{"evidence": [
+ {"id": "E-001", "kind": "requirement", "file": "interview.md", "line": 4, "text": "Buyers must upload a transfer receipt for each unpaid invoice."},
+ {"id": "E-002", "kind": "metric", "file": "memo.md", "line": 9, "text": "Receipts up to 5 MB in PDF, JPG or PNG are accepted today."},
+ {"id": "E-003", "kind": "metric", "file": "agreement.md", "line": 2, "text": "Portal availability 99.5% monthly, 06:00-22:00 WIB."}
+]}
