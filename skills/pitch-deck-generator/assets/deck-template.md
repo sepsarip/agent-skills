@@ -1,185 +1,157 @@
 ---
 marp: true
 theme: gaia
-_class: lead
 paginate: true
+size: 16:9
+lang: {{LANG}}
 title: "{{COMPANY_NAME}} - Pitch Deck"
 description: "{{ONE_LINER}}"
 backgroundColor: #090d16
 color: #f8fafc
 style: |
-  section {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    padding: 44px 60px;
-    font-size: 22px;
-    line-height: 1.42;
-  }
+  section { font-family: 'Inter', -apple-system, 'Segoe UI', sans-serif; padding: 44px 60px; font-size: 22px; line-height: 1.42; }
   h1 { color: #38bdf8; font-size: 2.0em; margin-bottom: 0.2em; }
   h2 { color: #f8fafc; font-size: 1.3em; border-bottom: 2px solid #1e293b; padding-bottom: 8px; margin-bottom: 16px; }
   strong { color: #38bdf8; }
-  blockquote { background: #1e293b; border-left: 4px solid #38bdf8; padding: 10px 16px; font-size: 0.85em; margin-top: 14px; }
-  table { width: 100%; font-size: 0.75em; border-collapse: collapse; margin-top: 10px; }
+  blockquote { background: #1e293b; border-left: 4px solid #38bdf8; padding: 10px 16px; font-size: 0.85em; }
+  table { width: 100%; font-size: 0.75em; border-collapse: collapse; }
   th { background: #1e293b; color: #38bdf8; text-align: left; }
   td, th { padding: 6px 10px; border: 1px solid #334155; }
+  section.stats ul { list-style: none; margin-left: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  section.stats li { background: #111827; border: 1px solid #334155; border-radius: 10px; padding: 14px 16px; }
+  section.stats li strong { display: block; font-size: 0.6em; color: #94a3b8; }
 ---
 
+<!-- _class: lead -->
 # {{COMPANY_NAME}}
-## Slide 1 — Purpose: {{DECLARATIVE_ONE_LINER}}
+## Purpose: We help {{TARGET_ICP}} {{OUTCOME}} by {{MECHANISM}}
 
-* **Category**: {{SECTOR_CATEGORY}} `[VERIFIED]`
-* **Target ICP**: {{TARGET_ICP}} `[VERIFIED]`
-* **Stage & Contact**: {{STAGE}} | {{CONTACT_EMAIL}} `[FOUNDER-INPUT]`
+* **Category**: {{SECTOR_CATEGORY}} [VERIFIED: {{SOURCE}}]
+* **Customer**: {{TARGET_ICP_DETAIL}} [VERIFIED: {{SOURCE}}]
+* **Stage**: {{STAGE}} | {{CONTACT_EMAIL}} [VERIFIED: {{SOURCE}}]
 
-<!-- _notes:
-Welcome. We are {{COMPANY_NAME}}. In plain terms, {{DECLARATIVE_ONE_LINER}}. Today we will show how we solve a critical bottleneck for {{TARGET_ICP}} and our path to building a category leader.
--->
+<!-- {{SLIDE_NOTES: 50-80 words, spoken, plain language. Say what the company does in one sentence and what the next ten minutes will cover.}} -->
 
 ---
 
-## Slide 2 — Problem: {{PROBLEM_ACTION_HEADLINE}}
+## Problem: {{PROBLEM_HEADLINE_WITH_A_NUMBER}}
 
-* **Pain #1 (Broken Status Quo)**: {{PAIN_POINT_1}} `[VERIFIED]`
-* **Pain #2 (Economic Loss)**: {{PAIN_POINT_2}} `[BOTTOMS-UP]`
-* **Pain #3 (Incumbent Failure)**: {{PAIN_POINT_3}} `[VERIFIED]`
+* **{{LABEL_MAX_4_WORDS}}**: {{PAIN_1_STATUS_QUO}} [VERIFIED: {{SOURCE}}]
+* **{{LABEL}}**: {{PAIN_2_ECONOMIC_LOSS_AS_FORMULA}} [BOTTOMS-UP]
+* **{{LABEL}}**: {{PAIN_3_INCUMBENT_FAILURE}} [VERIFIED: {{SOURCE}}]
 
-> **Cost of Inaction**: {{QUANTIFIED_PAIN_METRIC}} `[BOTTOMS-UP]`
-
-<!-- _notes:
-Here is why this is a hair-on-fire problem. Right now, {{TARGET_ICP}} rely on broken manual workflows. This is not a minor inconvenience—it directly costs them time and margin every single month.
--->
+<!-- {{SLIDE_NOTES}} -->
 
 ---
 
-## Slide 3 — Solution: {{SOLUTION_ACTION_HEADLINE}}
+## Solution: {{SOLUTION_HEADLINE}}
 
-* **Outcome #1 (Fixes Pain #1)**: {{SOLUTION_OUTCOME_1}} `[VERIFIED]`
-* **Outcome #2 (Fixes Pain #2)**: {{SOLUTION_OUTCOME_2}} `[BOTTOMS-UP]`
-* **Outcome #3 (Fixes Pain #3)**: {{SOLUTION_OUTCOME_3}} `[VERIFIED]`
+* **{{LABEL}}**: {{OUTCOME_1_FIXES_PAIN_1}} [VERIFIED: {{SOURCE}}]
+* **{{LABEL}}**: {{OUTCOME_2_FIXES_PAIN_2}} [VERIFIED: {{SOURCE}}]
+* **{{LABEL}}**: {{OUTCOME_3_FIXES_PAIN_3}} [VERIFIED: {{SOURCE}}]
 
-> **Value Proposition**: {{CORE_VALUE_UNLOCK}} `[VERIFIED]`
+> **Value**: {{CORE_VALUE_AS_FORMULA}} [BOTTOMS-UP]
 
-<!-- _notes:
-Our solution directly mirrors those three pain points. Instead of manual overhead, we deliver measurable speed and cost reduction from day one without ripping out their existing stack.
--->
+<!-- {{SLIDE_NOTES: mirror the three problems one for one}} -->
 
 ---
 
-## Slide 4 — Why Now: {{WHY_NOW_ACTION_HEADLINE}}
+## Why Now: {{WHY_NOW_HEADLINE}}
 
-* **Technology Inflection**: {{TECH_CATALYST}} `[VERIFIED]`
-* **Market / Regulatory Shift**: {{MARKET_CATALYST}} `[VERIFIED]`
-* **Behavioral Trigger**: {{BEHAVIOR_CATALYST}} `[VERIFIED]`
+* **Technology**: {{TECH_CATALYST}} [SOURCED: {{NAME}} {{YEAR}}]
+* **Market**: {{MARKET_CATALYST}} [SOURCED: {{NAME}} {{YEAR}}]
+* **Behavior**: {{BEHAVIOR_CATALYST}} [VERIFIED: {{SOURCE}}]
 
-<!-- _notes:
-Why couldn't this be built three years ago? The convergence of {{TECH_CATALYST}} and shifting buyer behavior created an inflection point that makes rapid adoption possible right now.
--->
+<!-- {{SLIDE_NOTES: what changed in the last 6-18 months that made this impossible three years ago}} -->
 
 ---
 
-## Slide 5 — Market Size: {{MARKET_ACTION_HEADLINE}}
+## Market: {{MARKET_HEADLINE_WITH_SAM_AND_SOM}}
 
-| Segment | Target Customer Scope | Bottoms-Up Formula (`ICP × ACV`) | Annual Value |
+| Segment | Scope | Formula | Value |
 | :--- | :--- | :--- | :--- |
-| **TAM** | {{TAM_SCOPE}} | {{TAM_FORMULA}} | {{TAM_VALUE}} `[BOTTOMS-UP]` |
-| **SAM** | {{SAM_SCOPE}} | {{SAM_FORMULA}} | {{SAM_VALUE}} `[BOTTOMS-UP]` |
-| **SOM (Yr 3)** | {{SOM_SCOPE}} | {{SOM_FORMULA}} | {{SOM_VALUE}} `[BOTTOMS-UP]` |
+| **TAM** | {{TAM_SCOPE}} | {{N_CUSTOMERS}} × {{ACV}} | {{TAM_VALUE}} [BOTTOMS-UP] |
+| **SAM** | {{SAM_SCOPE}} | {{N_CUSTOMERS}} × {{ACV}} | {{SAM_VALUE}} [BOTTOMS-UP] |
+| **SOM (Yr 3)** | {{SOM_SCOPE}} | {{N_CUSTOMERS}} × {{ACV}} | {{SOM_VALUE}} [BOTTOMS-UP] |
 
-<!-- _notes:
-We do not rely on top-down consulting estimates. Looking strictly bottoms-up: multiplying our verified target customer count by our annual contract value yields a highly actionable SOM over the next 36 months.
--->
+<!-- {{SLIDE_NOTES: where the customer count comes from; never quote a top-down analyst number as the market}} -->
 
 ---
 
-## Slide 6 — Product Workflow: {{PRODUCT_ACTION_HEADLINE}}
+## Product: {{PRODUCT_HEADLINE}}
 
-```mermaid
-flowchart LR
-  A["1. {{STEP_1_INPUT}}"] --> B["2. {{STEP_2_ENGINE}}"]
-  B --> C["3. {{STEP_3_ACTION}}"]
-  C --> D["4. {{STEP_4_OUTCOME}}"]
+```flow
+{{STEP_1_INPUT}} -> {{STEP_2_ENGINE}} -> {{STEP_3_ACTION}} -> {{STEP_4_OUTCOME}}
 ```
 
-* **Zero-Friction Onboarding**: {{PRODUCT_HIGHLIGHT_1}} `[VERIFIED]`
-* **Core Automation**: {{PRODUCT_HIGHLIGHT_2}} `[VERIFIED]`
+* **Onboarding**: {{PRODUCT_HIGHLIGHT_1}} [VERIFIED: {{SOURCE}}]
+* **Automation**: {{PRODUCT_HIGHLIGHT_2}} [VERIFIED: {{SOURCE}}]
 
-<!-- _notes:
-Here is how our engine works end-to-end. We ingest raw data seamlessly, execute our core proprietary workflow logic, and deliver verified actionable outputs without requiring complex onboarding.
--->
+<!-- {{SLIDE_NOTES}} -->
 
 ---
 
-## Slide 7 — Traction: {{TRACTION_ACTION_HEADLINE}}
+## Traction: {{TRACTION_HEADLINE}}
 
-* **Current Momentum**: {{TRACTION_METRIC_1}} `[FOUNDER-INPUT]`
-* **Validation / Pilots**: {{TRACTION_METRIC_2}} `[FOUNDER-INPUT]`
-* **Pipeline & Velocity**: {{TRACTION_METRIC_3}} `[FOUNDER-INPUT]`
+* **Revenue**: {{TRACTION_METRIC_1}} [VERIFIED: {{SOURCE}}]
+* **Growth**: {{TRACTION_METRIC_2}} [VERIFIED: {{SOURCE}}]
+* **Pipeline**: {{TRACTION_METRIC_3}} [VERIFIED: {{SOURCE}}]
 
-<!-- _notes:
-Our early traction demonstrates real pull from the market. We have validating pilot feedback, concrete usage velocity, and a growing enterprise pipeline backing our core hypothesis.
--->
+<!-- {{SLIDE_NOTES: traction numbers are VERIFIED or absent. Pre-revenue? Rename the label to "Early validation" and describe interviews, pilots, waitlist. If ARR is at least $1M or growth is 20% a month, move this slide to position 2.}} -->
 
 ---
 
-## Slide 8 — Business Model: {{BIZ_MODEL_ACTION_HEADLINE}}
+## Business Model: {{BIZ_MODEL_HEADLINE}}
 
-* **Revenue Model**: {{REVENUE_MODEL_DESC}} `[VERIFIED]`
-* **Pricing Tiers**: {{PRICING_TIERS_DESC}} `[BOTTOMS-UP]`
-* **Target Unit Economics**: Gross Margin {{GROSS_MARGIN}} | LTV:CAC {{LTV_CAC}} | Payback {{PAYBACK_MONTHS}} `[BOTTOMS-UP]`
+* **Revenue**: {{REVENUE_MODEL}} [VERIFIED: {{SOURCE}}]
+* **Pricing**: {{PRICING_TIERS}} [VERIFIED: {{SOURCE}}]
+* **Economics**: {{PAYBACK_AS_FORMULA}} [BOTTOMS-UP]
 
-<!-- _notes:
-Our business model is engineered for rapid time-to-value and sustainable expansion. Clear pricing tiers deliver attractive gross margins with predictable payback periods.
--->
+<!-- {{SLIDE_NOTES}} -->
 
 ---
 
-## Slide 9 — Competition & Moat: {{MOAT_ACTION_HEADLINE}}
+## Competition: {{MOAT_HEADLINE}}
 
-| Capability / Defensibility | Status Quo (Manual) | Legacy Incumbents | **{{COMPANY_NAME}}** |
+| Capability | Status quo ({{STATUS_QUO_NAME}}) | {{INCUMBENT_NAME}} | **{{COMPANY_NAME}}** |
 | :--- | :--- | :--- | :--- |
-| **Setup Speed** | Slow / Error-Prone | Months of Consulting | **Minutes** `[VERIFIED]` |
-| **Unit Cost** | High Labor Cost | Expensive Seats | **ROI-Positive** `[BOTTOMS-UP]` |
-| **Core Moat** | None | Legacy Lock-in | **{{PRIMARY_MOAT}}** `[VERIFIED]` |
+| **{{CRITERION_1}}** | {{SQ_1}} | {{INC_1}} | **{{US_1}}** [VERIFIED: {{SOURCE}}] |
+| **{{CRITERION_2}}** | {{SQ_2}} | {{INC_2}} | **{{US_2}}** [VERIFIED: {{SOURCE}}] |
+| **Moat** | {{SQ_MOAT}} | {{INC_MOAT}} | **{{DATA_FLYWHEEL_OR_INTEGRATION_OR_DISTRIBUTION}}** [VERIFIED: {{SOURCE}}] |
 
-<!-- _notes:
-We don't operate in a vacuum—our real rival today is the manual status quo. While legacy vendors offer slow, heavy implementations, our defensible advantage lies in our deep workflow integration.
--->
+<!-- {{SLIDE_NOTES: name the status quo as the first competitor; the moat is never "our AI"}} -->
 
 ---
 
-## Slide 10 — Team: {{TEAM_ACTION_HEADLINE}}
+## Team: {{TEAM_HEADLINE}}
 
-* **{{FOUNDER_1_ROLE}}**: {{FOUNDER_1_BIO}} `[FOUNDER-INPUT]`
-* **{{FOUNDER_2_ROLE}}**: {{FOUNDER_2_BIO}} `[FOUNDER-INPUT]`
-* **Domain Unfair Advantage**: {{TEAM_EDGE}} `[FOUNDER-INPUT]`
+* **{{FOUNDER_1_ROLE}}**: {{FOUNDER_1_BIO}} [VERIFIED: {{SOURCE}}]
+* **{{FOUNDER_2_ROLE}}**: {{FOUNDER_2_BIO}} [VERIFIED: {{SOURCE}}]
+* **Edge**: {{TEAM_EDGE}} [VERIFIED: {{SOURCE}}]
 
-<!-- _notes:
-Our founding team combines deep engineering execution with direct domain insight. We have built and scaled systems in this exact vertical before, giving us unmatched execution velocity.
--->
+<!-- {{SLIDE_NOTES}} -->
 
 ---
 
-## Slide 11 — Financials: {{FINANCIAL_ACTION_HEADLINE}}
+## Financials: {{FINANCIAL_HEADLINE}}
 
-| Metric | Year 1 | Year 2 | Year 3 | Provenance |
-| :--- | :--- | :--- | :--- | :--- |
-| **Active Customers** | {{Y1_CUST}} | {{Y2_CUST}} | {{Y3_CUST}} | `[BOTTOMS-UP]` |
-| **ARR** | {{Y1_ARR}} | {{Y2_ARR}} | {{Y3_ARR}} | `[BOTTOMS-UP]` |
-| **Gross Margin %** | {{Y1_GM}} | {{Y2_GM}} | {{Y3_GM}} | `[BOTTOMS-UP]` |
-| **Net Burn / Mo** | {{Y1_BURN}} | {{Y2_BURN}} | {{Y3_BURN}} | `[FOUNDER-INPUT]` |
+| Metric | Year 1 | Year 2 | Year 3 |
+| :--- | :--- | :--- | :--- |
+| **Customers** [BOTTOMS-UP] | {{Y1_CUST}} | {{Y2_CUST}} | {{Y3_CUST}} |
+| **ARR** [BOTTOMS-UP] | {{Y1_ARR}} | {{Y2_ARR}} | {{Y3_ARR}} |
+| **Gross margin** [BOTTOMS-UP] | {{Y1_GM}} | {{Y2_GM}} | {{Y3_GM}} |
+| **Net burn per month** [ASSUMPTION] | {{Y1_BURN}} | {{Y2_BURN}} | {{Y3_BURN}} |
 
-<!-- _notes:
-Our financial projections are rooted in unit economics, customer acquisition milestones, and disciplined burn management rather than arbitrary growth assumptions.
--->
+ARR = customers × {{ACV}} ACV [BOTTOMS-UP]
+
+<!-- {{SLIDE_NOTES: every year is customers x ACV, not a growth curve}} -->
 
 ---
 
-## Slide 12 — The Ask: {{ASK_ACTION_HEADLINE}}
+## Ask: {{ASK_HEADLINE_WITH_AMOUNT_AND_MILESTONE}}
 
-* **Fundraise Target**: Raising {{RAISE_AMOUNT}} ({{ROUND_TYPE}}) for {{RUNWAY_MONTHS}} runway `[FOUNDER-INPUT]`
-* **Use of Funds**: {{USE_OF_FUNDS_SPLIT}} `[FOUNDER-INPUT]`
-* **18-Month Unlock Milestones**: Reach {{MILESTONE_ARR}} and {{MILESTONE_PRODUCT}} `[FOUNDER-INPUT]`
+* **Raise**: {{RAISE_AMOUNT}} {{ROUND_TYPE}} for {{RUNWAY_MONTHS}} months of runway [ASSUMPTION]
+* **Use of funds**: {{FUNDS_1}} {{PCT_1}}%, {{FUNDS_2}} {{PCT_2}}%, {{FUNDS_3}} {{PCT_3}}% [ASSUMPTION]
+* **Milestones**: Reach {{MILESTONE_ARR}} from {{MILESTONE_CUSTOMERS}} customers in {{MONTHS}} months [ASSUMPTION]
 
-<!-- _notes:
-We are raising our target round to accelerate engineering, execute our go-to-market playbook, and hit critical ARR and product milestones over the next 18 months. Thank you.
--->
-
+<!-- {{SLIDE_NOTES}} -->

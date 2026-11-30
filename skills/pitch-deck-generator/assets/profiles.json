@@ -1,0 +1,69 @@
+{
+  "_comment": "Profiles tune validate_deck.py. A custom profile is a JSON file with the same keys; add \"extends\": \"standard\" (the default) and override only what differs. Pass it with --profile path/to/file.json.",
+
+  "standard": {
+    "description": "Seed / Series A investor deck: the 12-slide Sequoia / YC arc, merged down to 10-12 slides when a slide has nothing to say.",
+    "min_slides": 10,
+    "max_slides": 12,
+    "required_roles": ["purpose", "problem", "solution", "market", "product", "traction", "competition", "team", "ask"],
+    "recommended_order": ["purpose", "problem", "solution", "whynow", "market", "product", "traction", "model", "competition", "team", "financials", "ask"],
+    "limits": {
+      "words_per_slide": 45,
+      "words_per_bullet": 18,
+      "words_per_label": 4,
+      "words_per_headline": 14,
+      "words_per_cell": 12,
+      "words_per_table": 80,
+      "notes_min_words": 40,
+      "notes_max_words": 110,
+      "flow_max_steps": 6
+    },
+    "checks": {
+      "provenance": true,
+      "headline_numbers": true,
+      "market_math": true,
+      "financial_math": true,
+      "ask_structure": true,
+      "moat": true,
+      "buried_traction": true,
+      "buzzwords": true,
+      "slide_order": true
+    },
+    "finance": {
+      "max_arr_multiple_y3_y1": 40,
+      "max_yoy_step": 5,
+      "acv_drift": 2.0,
+      "math_tolerance": 0.03,
+      "strong_arr_usd": 1000000,
+      "strong_mom_pct": 20,
+      "traction_early_slide": 3,
+      "fx_idr_per_usd": 16000
+    }
+  },
+
+  "pre-revenue": {
+    "extends": "standard",
+    "description": "No revenue yet. Traction slide becomes 'Early validation' (interviews, pilots, waitlist) and may contain no invented numbers. Financials are optional.",
+    "min_slides": 9,
+    "max_slides": 12,
+    "checks": { "buried_traction": false }
+  },
+
+  "teaser": {
+    "extends": "standard",
+    "description": "5-8 slide teaser for cold outreach or a first-look email. Market and financial arithmetic is only checked if those slides exist.",
+    "min_slides": 5,
+    "max_slides": 8,
+    "required_roles": ["purpose", "problem", "solution", "traction", "team", "ask"],
+    "limits": { "notes_min_words": 25 }
+  },
+
+  "demo-day": {
+    "extends": "standard",
+    "description": "Accelerator demo day: 6-9 slides, tighter text, shorter script per slide (about 3 minutes total).",
+    "min_slides": 6,
+    "max_slides": 9,
+    "required_roles": ["purpose", "problem", "solution", "traction", "ask"],
+    "limits": { "words_per_slide": 35, "notes_min_words": 25, "notes_max_words": 70 }
+  }
+}
