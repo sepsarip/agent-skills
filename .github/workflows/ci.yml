@@ -31,6 +31,7 @@ jobs:
       - name: Run Python unit tests
         run: |
           python3 -m unittest discover -s tests/code-to-business-flow -v
+          python3 -m unittest discover -s tests/dataflow-generator -v
           python3 -m unittest discover -s tests/license-audit -v
           python3 tests/pitch-deck-generator/run_tests.py
           python3 -m unittest discover -s tests/urs-generator -v

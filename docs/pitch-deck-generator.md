@@ -1,117 +1,136 @@
 # Pitch Deck Generator Skill
 
-Transform raw startup ideas, PRDs, or application repositories into high-density, investor-ready 10–12 slide pitch decks grounded in **Sequoia Capital**, **Y Combinator (YC)**, and **DocSend** empirical benchmarks.
+Transform raw startup ideas, PRDs, or application repositories into high-density, investor-ready pitch decks (Marp Markdown + interactive HTML) grounded in **Sequoia Capital**, **Y Combinator (YC)**, and **DocSend** empirical benchmarks.
+
+---
+
+## 📦 Installation
+
+```bash
+npx skills add sepsarip/agent-skills --skill pitch-deck-generator
+```
+
+## 📋 Prerequisites
+
+* **Runtime**: Python 3.8+ (standard library only — zero `pip` dependencies).
+* **Optional (PDF/PPTX Export)**: Node.js with `@marp-team/marp-cli` (see `references/export.md`).
+
+---
 
 ## 📌 Overview
 
 Founders and developers often struggle to translate technical products or raw ideas into compelling venture capital narratives—falling into traps like text walls, top-down market hallucinations (*"1% of a $50B market"*), or generic *"Proprietary AI"* moat claims.
 
-The `pitch-deck-generator` skill solves this by enforcing a disciplined, evidence-backed storytelling workflow. Every metric, market calculation, and claim carries an explicit provenance tag (`[VERIFIED]`, `[BOTTOMS-UP]`, or `[FOUNDER-INPUT]`), producing both a **Marp-compatible Markdown deck** and a **self-contained interactive HTML slide deck** complete with speaker notes and visual diagrams.
+The `pitch-deck-generator` skill enforces a disciplined, evidence-backed storytelling workflow. Every metric, market calculation, and claim carries an explicit provenance tag (`[VERIFIED: source]`, `[SOURCED: name year]`, `[BOTTOMS-UP]`, or `[ASSUMPTION]`), producing both a **Marp-compatible Markdown deck** (`deck.md`) and a **self-contained interactive HTML slide deck** (`deck.html`) with audit and investor-safe share modes.
+
+---
 
 ## 🚀 Key Features
 
-* **Adaptive Intake (Guided vs. Direct)**: Automatically interviews beginners using plain-language questions (*The Bar Test*) or directly ingests PRDs/repositories for power users.
-* **VC Red-Flag Guardrails**: Programmatically prevents the 8 deadly pitch deck sins (passive titles, text walls >45 words, top-down TAM hallucinations, "no competitors" claims, and missing milestones).
-* **Provenance-Backed Claims**: Every metric is tagged as `[VERIFIED]`, `[BOTTOMS-UP]`, or `[FOUNDER-INPUT]` so founders know exactly which numbers are factual, calculated, or require real-world validation.
-* **Flexible Output Formats**: Selectable upfront based on presentation needs:
-  * `deck.md`: Marp-ready Markdown slide deck following `assets/deck-template.md` for VS Code preview, Git version control, and PDF/PPTX export.
-  * `deck.html`: Self-contained interactive HTML presentation with keyboard navigation (`←`/`→`), toggleable speaker notes drawer (`S`), slide overview grid (`G`), fullscreen mode (`F`), and live Mermaid diagrams.
-  * `Both`: Produces both deliverables (default when unstated).
-* **Standard Library Tooling**: Bundled Python scripts run purely on Python 3.8+ standard library—zero `pip install` or Node.js dependencies required.
-* **Host Safety**: Designed for clean execution inside sandboxed environments without host machine pollution.
+* **Adaptive Intake (Guided vs. Direct):** Interviews founders using plain-language questions (*The Bar Test*, English and Indonesian) or directly ingests PRDs, notes, or repositories.
+* **VC Red-Flag Guardrails & Profiles:** Supports `standard` (10–12 slides), `pre-revenue`, `teaser` (5–8), `demo-day` (6–9), or custom profile JSONs, checking word density (≤45 visual words/slide), action titles, bottoms-up TAM, and banned red flags.
+* **Provenance & Two-Stage Rendering:**
+  * **Audit Mode (`--mode audit`):** Shows provenance badges and speaker notes for founder review and confirmation.
+  * **Share Mode (`--mode share`):** Strips provenance badges, speaker notes, and scaffolding, converts `[SOURCED]` citations to footnotes, and refuses to render while any `[ASSUMPTION]` or validation error remains.
+* **Bilingual Support (`en` / `id`):** Supports English and Indonesian slide labels, Rupiah formatting, and localized speaker notes.
+* **Custom Branding:** Supports `--theme dark|light|auto`, `--accent "#rrggbb"`, `--font`, and `--logo`.
+
+---
 
 ## 📂 Skill Architecture
 
 ```text
 skills/pitch-deck-generator/
-├── SKILL.md                          # Agent instructions, trigger definitions & rules
+├── SKILL.md                          # Agent instructions, workflow & validation gate
 ├── assets/
-│   ├── deck-template.md              # 12-slide Marp Markdown structural template
-│   └── deck-template.html            # Interactive HTML presentation shell
+│   ├── deck-template.md              # Marp Markdown structural template
+│   ├── deck-template.html            # Interactive HTML presentation shell
+│   ├── example-deck.en.md            # Complete passing English example deck
+│   ├── example-deck.id.md            # Complete passing Indonesian example deck
+│   └── profiles.json                 # Slide count & density profiles
 ├── references/
-│   └── vc-benchmarks.md              # Sequoia, YC, and DocSend rules & red-flag playbook
+│   ├── vc-benchmarks.md              # Sequoia, YC & DocSend rules and action titles
+│   ├── provenance.md                 # Tagging rules & evidence classification
+│   ├── interview.md                  # Atomic discovery questions (en / id)
+│   ├── slide-variants.md             # Pre-revenue, B2C, deep tech & merged slides
+│   ├── export.md                     # PDF/PPTX export via Marp CLI
+│   ├── validator-codes.md            # Validator error/warning code catalogue
+│   └── changelog.md                  # Skill version history
 └── scripts/
     ├── scan_context.py               # Workspace/PRD/repo signal scanner
-    ├── validate_deck.py              # Slide density, structure, and VC red-flag validator
-    └── render_deck.py                # Markdown-to-interactive HTML slide deck compiler
+    ├── validate_deck.py              # Profile, provenance, arithmetic & red-flag linter
+    ├── render_deck.py                # Audit/share HTML & Marp Markdown renderer
+    ├── deckkit.py                    # Shared Markdown/slide parser
+    └── langdata.py                   # Language-specific patterns (en / id)
 ```
 
-## 🔄 The 8-Step Workflow
-
-When an agent activates this skill, it executes the following structured workflow:
-
-1. **Scope, Mode & Format Selection**: Detect input maturity (Guided Interview vs. Direct Ingestion), target language (`en` or `id`), and deliverable format (`deck.md`, `deck.html`, or `Both`).
-2. **Scan Workspace Context**: If run inside a project directory, execute `scan_context.py` to harvest product descriptions, READMEs, pricing configs, and technical architecture signals.
-3. **Conduct Guided Discovery (If Needed)**: Ask up to 2 plain-language questions at a time to establish Problem, ICP, Why Now, Bottoms-Up Market math, Moat, and The Ask.
-4. **Consult VC Benchmarks**: Load `references/vc-benchmarks.md` to enforce 1:1 Problem-Solution mirroring, Action Titles, and dynamic traction placement (Slide 2 if ARR ≥ $1M).
-5. **Draft Pitch Deck**: Populate `deck.md` based on `assets/deck-template.md` across the standard 10–12 VC slides with mandatory `<!-- _notes: ... -->` speaker scripts.
-6. **Validate Deck**: Run `validate_deck.py` to enforce slide count (10–12), visual word density (≤45 words/slide), Action Title formatting, absence of VC red flags, and zero unreplaced `{{placeholders}}`.
-7. **Render Interactive HTML**: When HTML or Both is requested, run `render_deck.py` to compile `deck.md` into a standalone interactive `deck.html` presentation.
-8. **Handover**: Present output file path(s), summarize key narrative strengths, and list unresolved `[FOUNDER-INPUT]` items requiring founder verification before pitching.
+---
 
 ## 🏷️ Provenance & Evidence Rules
 
-To eliminate hallucinated traction or fantasy financials, all quantitative claims and market statements must carry one of three explicit tags:
+| Tag | Meaning | Required Evidence |
+|---|---|---|
+| `[VERIFIED: source]` | Stated by founder or found in a file | Source name, e.g. `founder brief`, `README.md`, `Stripe export, Oct 2026` |
+| `[SOURCED: name year]` | Published by a third party | Publisher name + year or URL |
+| `[BOTTOMS-UP]` | Computed from visible unit math | Explicit formula shown on the slide (`Customers × ACV`) |
+| `[ASSUMPTION]` | Unconfirmed estimate | Must be confirmed, replaced, or removed before `--mode share` |
 
-| Tag | Definition | Required Evidence |
-| :--- | :--- | :--- |
-| `[VERIFIED]` | Fact directly provided by the founder, PRD, or repository codebase. | Exact metric, feature, or citation from user input/repo. |
-| `[BOTTOMS-UP]` | Market size or financial forecast derived via unit math. | Explicit formula (`Target ICP Count × ACV` or `Users × Price`). |
-| `[FOUNDER-INPUT]` | Crucial business metric not yet known or provided by the user. | Expressed as a concrete placeholder metric to confirm before pitching. |
+> Legacy `[FOUNDER-INPUT]` tags are read as `[ASSUMPTION]` with a warning.
+
+---
 
 ## 📊 Slide & Visual Conventions
 
-* **Action Titles**: Every slide heading (`##`) must state a declarative takeaway (e.g., `## Problem: Manual Compliance Costs Mid-Market Banks $4.2B Annually`), never a passive label (`## Problem`).
-* **High Density (Skim Test)**: Visual body text must stay ≤ 45 words per slide (excluding tables, Mermaid blocks, and speaker notes) to pass the 2m40s DocSend investor skim test.
-* **1:1 Problem-Solution Mirroring**: The 3 pain points on the Problem slide must be directly mirrored by 3 corresponding outcomes on the Solution slide.
-* **Product Workflow Diagram**: Slide 6 uses a clean `flowchart LR` (maximum 6 nodes) showing Input ➡️ Core Engine ➡️ Customer Outcome.
-* **Speaker Notes**: Every slide must include a `<!-- _notes: ... -->` block containing a 20–30 second spoken pitch script and delivery tip.
+* **Action Titles:** Every slide heading (`## Label: Action title`) states a conclusion, never a passive label (`## Problem`).
+* **Skim Test:** Visual body text stays ≤45 words per slide (profile-dependent); detail moves into speaker notes.
+* **1:1 Problem-Solution Mirroring:** Pain points on the Problem slide map one-to-one to outcomes on the Solution slide.
+* **Product Workflow:** Uses a ` ```flow ` code block (`Input -> Engine -> Output`, 3–4 steps), not Mermaid.
+* **Speaker Notes:** Every slide includes a plain HTML comment (`<!-- 50-80 spoken words -->`, 20–30 seconds).
+
+---
 
 ## 🛠️ Bundled Scripts
 
-All scripts are located in `scripts/` and run using Python 3.8+ standard library:
-
 ### 1. `scan_context.py`
-Scans a target project directory or documentation folder for READMEs, package manifests, docs, and product signals.
+Scans a target project directory or documentation folder for READMEs, manifests, docs, and product signals.
 
 ```bash
-python3 skills/pitch-deck-generator/scripts/scan_context.py /path/to/project --output /tmp/context.json
+python3 skills/pitch-deck-generator/scripts/scan_context.py /path/to/project --output /tmp/pitch_context.json
 ```
-
-**Options:**
-* `--output FILE`: Output destination (`-` for stdout).
-* `--max-files N`: Maximum markdown/config files to inspect (default: 30).
 
 ### 2. `validate_deck.py`
-Validates slide count, visual word density, speaker notes, provenance tags, and checks against banned VC red-flag phrases.
+Validates slide structure, provenance tags, unit math, visual word limits, speaker notes, and VC red flags.
 
 ```bash
-python3 skills/pitch-deck-generator/scripts/validate_deck.py deck.md
-```
-
-**Checks:**
-* Verifies slide count is between 10 and 12 slides.
-* Enforces visual word limit (≤ 45 words per slide, excluding tables/diagrams/notes).
-* Confirms every slide contains an Action Title and a `<!-- _notes: ... -->` speaker script.
-* Flags banned VC red flags ("no competitors", "1% of", "proprietary AI" without data/workflow context).
-* Detects unreplaced `{{placeholder}}` markers.
-
-### 3. `render_deck.py`
-Compiles `deck.md` into a standalone interactive `deck.html` slide deck with keyboard navigation, speaker notes drawer, and print-to-PDF support.
-
-```bash
-python3 skills/pitch-deck-generator/scripts/render_deck.py deck.md --output deck.html --lang en
+python3 skills/pitch-deck-generator/scripts/validate_deck.py deck.md --outline --checklist
 ```
 
 **Options:**
-* `--output FILE`: Destination HTML file (required).
-* `--lang en|id`: UI language for controls and badge legends (default: `en`).
+* `--profile PROFILE`: `standard`, `pre-revenue`, `teaser`, `demo-day`, or path to custom JSON.
+* `--mode {draft,share}`: `share` fails on any remaining `[ASSUMPTION]`.
+* `--lang {auto,en,id}`: Override language detection.
+* `--outline` / `--checklist`: Print headline story read-through or open `[ASSUMPTION]` checklist.
+* `--ignore CODES`: Comma-separated issue codes to suppress.
+* `--strict` / `--json`: Fail on warnings / emit JSON output.
 
-## 📋 Compatibility & Requirements
+### 3. `render_deck.py`
+Compiles `deck.md` into an interactive HTML deck or cleaned Marp Markdown.
 
-* **Runtime**: Python 3.8+ (standard library only, zero external pip packages).
-* **Environment Isolation**: Execute all bundled scripts inside the sandbox environment whenever available.
-* **Viewing Presentations**:
-  * `deck.html` opens directly in any modern browser (`←`/`→` to navigate, `S` for speaker notes, `F` for fullscreen, `Ctrl+P` / `Cmd+P` to save as PDF).
-  * `deck.md` is 100% compatible with the Marp for VS Code extension and `@marp-team/marp-cli`.
+```bash
+# Founder review (shows provenance badges & speaker notes)
+python3 skills/pitch-deck-generator/scripts/render_deck.py deck.md --output deck.audit.html --mode audit --export-notes script.md
 
+# Investor share render (validated, strips badges & notes)
+python3 skills/pitch-deck-generator/scripts/render_deck.py deck.md --output deck.html --mode share
+```
+
+**Options:**
+* `--format {html,marp}`: Output interactive HTML or cleaned Marp Markdown (for PDF/PPTX export).
+* `--mode {audit,share}`: Audit review vs. investor-safe share render.
+* `--theme {dark,light,auto}`, `--accent "#rrggbb"`, `--font "..."`, `--logo path`: Custom branding.
+
+---
+
+## 💬 Usage Example
+
+> *"Turn this PRD/repo into a 10-12 slide investor pitch deck in Markdown and HTML."*

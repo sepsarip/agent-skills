@@ -1,35 +1,43 @@
 # xDECAF Semantic Security & STRIDE Threat Modeling Rules
 
+Read this before drafting Section 6. `scripts/validate_dfd.py` checks the rules marked **(checked)**; the rest are for you to apply.
+
 ## 1. Trust Boundaries (`TB-XX`)
-A Trust Boundary (`TB-01`, `TB-02`, ...) MUST be drawn around nodes sharing the same privilege level or network perimeter:
-- **`TB-01: Untrusted Public Zone`** — External human actors (`ACT-XX`) and third-party webhooks.
-- **`TB-02: Application DMZ / Service Boundary`** — Core functional processes (`P1.0 ... Pn.0`).
-- **`TB-03: Restricted Persistence Zone`** — Internal Data Stores (`DS-XX`) containing sensitive records.
+Draw a boundary around nodes sharing a privilege level or network perimeter:
+- **`TB-01: Untrusted Public Zone`** - external human actors (`ACT-XX`) and third-party systems/webhooks.
+- **`TB-02: Application DMZ / Service Boundary`** - core processes (`P1.0 ... Pn.0`).
+- **`TB-03: Restricted Persistence Zone`** - data stores (`DS-XX`).
+- *(optional)* **`TB-04: Partner Zone`** - split third-party systems out of `TB-01` when they have a different trust level (e.g. contractually bound partner vs. anonymous public).
+
+**Which flows cross a boundary? (checked)** Entities live in TB-01, processes in TB-02, stores in TB-03, so *every flow that touches an external entity or a data store crosses a boundary*; only process→process flows stay inside TB-02. Each crossing flow needs a STRIDE row.
 
 ## 2. Data Sensitivity Classification Labels
-Every Data Flow (`DF-XX`) and Data Store (`DS-XX`) must carry at least one sensitivity label:
-- `$Public` — Non-sensitive public information.
-- `$Internal` — Operational business data.
-- `$Confidential` — Financial, proprietary, or commercial trade data.
-- `$PII` — Personally Identifiable Information (subject to GDPR/privacy laws).
-- `$Credentials` — Passwords, tokens, cryptographic keys, session secrets.
+Every Data Flow and Data Store carries at least one label **(checked)**:
+`$Public` · `$Internal` · `$Confidential` (financial/commercial) · `$PII` (GDPR-style personal data) · `$Credentials` (passwords, tokens, keys, session secrets).
+
+**Label propagation (checked).** A store must carry every `$Confidential`/`$PII`/`$Credentials` label carried by a flow written into it - a store cannot be less sensitive than what it holds. A *read* flow may carry fewer labels than its store (e.g. only an order status out of an order record).
 
 ## 3. xDECAF Policy Constraints (`neverFlows`)
-Enforce semantic security invariants across the graph:
-1. `Data with ($PII or $Credentials) neverFlows StorageNode with $Unencrypted`
-2. `Data with $Credentials neverFlows ExternalEntity (unless explicitly hashed/tokenized as session token)`
+1. `Data with ($PII or $Credentials) neverFlows StorageNode with $Unencrypted` **(checked)** - the store's encryption cell must state encryption (AES-256, TDE, KMS, "encrypted at rest"); "None" or "unencrypted" fails.
+2. `Data with $Credentials neverFlows ExternalEntity (unless hashed/tokenized as a session token)` **(checked)** - a `$Credentials` flow *to* an entity must have `token`, `hash` or `session` in its name or attributes. Credentials flowing *from* a user into the system (login) are fine.
 
 ## 4. STRIDE Threat Matrix Across Trust Boundaries
-For every Data Flow crossing a Trust Boundary (`TB-XX`), evaluate and document mitigations for:
+For every boundary-crossing flow, evaluate and record a mitigation:
 
-| STRIDE Category | Vulnerable DFD Target | Security Failure Mechanism | Required Mitigation Control |
+| STRIDE | Typical target | Failure mechanism | Required control |
 | :--- | :--- | :--- | :--- |
-| **S — Spoofing** | $EE \to P$ crossing TB | Forged actor identity at system entry point. | OAuth2/OIDC, mTLS, or signed API token verification. |
-| **T — Tampering** | $DF$ crossing TB | Man-in-the-middle modification of payload in transit. | TLS 1.3 in transit, HMAC payload signature verification. |
-| **R — Repudiation** | Process ($P$) | State-changing action executed without immutable audit trail. | Append-only audit log write to dedicated Data Store. |
-| **I — Info Disclosure** | $DS$ or $DF$ crossing TB | Plaintext sniffing or unauthorized storage read of `$PII`/`$Confidential`. | AES-256 encryption at rest (`DS-XX`) and TLS 1.3 in transit. |
-| **D — Denial of Service** | Entry Process ($P$) | Request flooding exhausting process compute capacity. | Rate limiting, throttling, and payload size quotas. |
-| **E — Elevation of Privilege** | Process ($P$) | Malformed input payload triggering unauthorized role execution. | Strict schema validation and RBAC permission check inside Process. |
+| **S** Spoofing | $EE \to P$ | Forged actor identity at the entry point | OAuth2/OIDC, mTLS, signed API token |
+| **T** Tampering | any crossing $DF$ | Modification in transit or at rest | TLS 1.3, HMAC signature, integrity checks |
+| **R** Repudiation | $P$ that changes state | No immutable audit trail | Append-only audit log store **(checked: one must exist)** |
+| **I** Information disclosure | $DS$, or $DF$ with sensitive labels | Sniffing / unauthorized read of `$PII`/`$Confidential` | AES-256 at rest, TLS 1.3 in transit |
+| **D** Denial of service | entry process | Request flooding | Rate limiting, throttling, size quotas |
+| **E** Elevation of privilege | $P$ | Malformed input triggers unauthorized role | Schema validation, RBAC check in process |
 
-> **Anti-Hallucination Rule:** If encryption standards or auth protocols are not explicitly stated in the source URS, recommend standard controls above and tag them with `[ASSUMPTION]`.
+**Format rules (checked):**
+- Use the letters `S, T, R, I, D, E` in the category column (not `ID`/`DoS`/`EoP` shorthand in new documents; the linter accepts them).
+- Every row has a mitigation. A row may group several flow IDs that share threats and controls (`**DF-07, DF-15**`).
+- Entity→process flows should include **S**; flows with `$Confidential/$PII/$Credentials` payloads should include **I** (warning if absent).
+- Do not cite a flow ID that does not exist.
 
+## 5. Provenance and the Anti-Hallucination Rule
+If the URS does not state an encryption standard or auth protocol, recommend the standard control above and tag it `[ASSUMPTION]` - inline wherever it is used, and once in the **Assumption Register** (Section 6.3) with the reason it was needed. The tag is what lets the reader tell what the requirements said from what the architect inferred. Never present an assumed control as a requirement.
