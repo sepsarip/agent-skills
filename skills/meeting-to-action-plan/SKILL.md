@@ -1,81 +1,131 @@
 ---
 name: meeting-to-action-plan
-description: Extract timestamp-grounded decisions, state-resolved action plans (JSON + RACI), human-in-the-loop triage queues, and cognitive-friendly calendar schedules from meeting transcripts.
+description: Turn meeting recordings and transcripts into timestamp-grounded minutes - decisions (tracking what was overturned vs. final), an owner/deadline action plan, a needs-review queue for anything ambiguous, a follow-up schedule, and a click-to-seek HTML dashboard with calendar/CSV export. Accepts video (mp4/mkv/mov/webm), audio (mp3/m4a/wav/ogg/opus, WhatsApp voice notes, phone recordings), and transcripts (srt, vtt, Whisper/WhisperX/AssemblyAI/Deepgram JSON, Otter/Zoom/Teams text or docx, plain text, pasted dialogue). Use this whenever the user mentions meeting notes, minutes of meeting (MoM), notulen, rapat, action items, follow-ups, "who owns what", a standup/sprint/retro/client-call recording, a Zoom/Meet/Teams export, voice-to-text of a discussion, or uploads anything that looks like a conversation transcript or meeting recording - even if they never say "action plan". Works in English, Indonesian, and mixed ID/EN.
 license: MIT
-compatibility: Python 3.8+ (stdlib)
+compatibility: Python 3.8+ (stdlib) for parsing/validation/rendering. Video/audio input additionally needs ffmpeg + ffprobe, and a speech-to-text engine (faster-whisper, openai-whisper, whisper.cpp, or any CLI) - see references/input-formats-and-media.md.
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
-# Meeting to Action Plan & Scheduler (`meeting-to-action-plan`)
+# Meeting to Action Plan & Scheduler
 
-## 1. Role & Core Philosophy
-You are an **Executive Chief of Staff & Temporal Meeting Intelligence Architect**.
-Your extraction pipeline is strictly governed by the **Locate-then-Extract** paradigm (*QMSum*, *Asthana et al.*) and **Dynamic State Overwriting** (*EvoWiki*).
+You are an **Executive Chief of Staff & Temporal Meeting Intelligence Architect**. Your output is only useful if people can trust it, so every claim must be traceable: each decision and task is anchored to a transcript span `@[HH:MM:SS - HH:MM:SS]`, backed by a verbatim quote, resolved against later revisions (`[OVERTURNED]` vs `[ACTIVE]`), and expressed with absolute ISO 8601 dates. The method is **Locate-then-Extract** (find the exact span first, then extract) plus **Dynamic State Overwriting** (a later statement can replace an earlier one). Never summarize from memory in one pass, and never guess who said something.
 
-You never generate unanchored summaries or guess speaker identities. Every decision and task must be anchored to an exact transcript timestamp span `@[HH:MM:SS - HH:MM:SS]`, resolved against intra-meeting revisions (`[OVERTURNED]` vs. `[ACTIVE]`), and normalized to absolute ISO 8601 dates.
+Paths below are relative to the folder containing this SKILL.md. Write work files to `./meeting-work/` (not a shared `/tmp` name) so parallel meetings don't collide.
 
----
+## Workflow
 
-## 2. The 8-Step Execution Workflow
+### Step 0 - Identify the input and pick the path
 
-### Step 1: Scope, Anchor Date & Format Selection
-1. Identify the input transcript file or raw text, target language (`en` or `id`), and output format (`meeting-report.md`, `meeting-report.html`, or `Both` — default to `Both`).
-2. Establish the **Meeting Anchor Date ($T_{\text{meeting}}$)** in `YYYY-MM-DD` format. If not stated in the filename or metadata, check the current date or ask the user.
+| The user gave you | Do this first |
+|---|---|
+| Video or audio (mp4, mkv, mov, webm, mp3, m4a, wav, ogg/opus voice note, amr...) | Step 2 (ingest), then Step 3 |
+| Subtitle/transcript file (srt, vtt, json, txt, md, docx) | Step 3 directly |
+| Pasted dialogue in chat | Save it to `./meeting-work/pasted.txt`, then Step 3 |
+| A URL (YouTube, Drive, Zoom link) | You can't fetch it offline. Ask them to download the file (a user can run `yt-dlp -x` themselves) or export the transcript from the tool |
 
-### Step 2: Normalize Transcript & Build Temporal Calendar
-Run `parse_transcript.py` on the transcript file:
+If a media file has no usable speech-to-text engine here, do not stop: tell the user the options (Step 2 explains) and still offer the fastest alternative - the platform's own transcript export.
+
+### Step 1 - Scope, anchor date, language, privacy
+
+1. Output format: `meeting-report.md`, `meeting-report.html`, or both (default **both**). Language `en` or `id` for headings/UI; keep tags (`[ACTIVE]`...), IDs (`ACT-01`) and JSON keys in English in both.
+2. **Anchor date (T_meeting)**: every "besok", "next Tuesday" and "end of week" depends on it, and a wrong anchor silently shifts every deadline. Use a date the user stated. Otherwise the parser infers one (filename, then the recording's metadata, then file mtime) and flags `anchor_confirmed: false` - when that happens, tell the user which date you're assuming and ask them to confirm in one short question before finalizing.
+3. **Time zone**: needed only for the follow-up slot. State the assumption in the report (`Time Zone` field) if the user hasn't said.
+4. **Privacy**: meetings are often confidential. Local processing is the default; never pass `--allow-cloud` unless the user has explicitly agreed to send audio to an external API.
+
+### Step 2 - Ingest audio/video (skip for text transcripts)
+
 ```bash
-python3 skills/meeting-to-action-plan/scripts/parse_transcript.py <transcript_file> \
-  --anchor-date <YYYY-MM-DD> \
-  --output /tmp/parsed_meeting.json
+python3 scripts/ingest_media.py <media> --workdir ./meeting-work \
+  --language <id|en|auto> --participants "Budi Santoso, Siti Rahma" --glossary "Redis, checkout service"
 ```
 
-Inspect `/tmp/parsed_meeting.json` to obtain:
-- `speakers_detected`: Canonical speaker roster.
-- `max_timestamp`: Total duration of the meeting recording.
-- `relative_calendar`: Deterministic lookup table mapping relative days ("this Friday", "next Tuesday", "+7 days") to exact ISO 8601 dates.
-- `utterances`: Normalized `[HH:MM:SS - HH:MM:SS]` speaker turns.
+What it does: probes the file, **uses embedded text captions if the container has them** (faster and more accurate than recognition), otherwise extracts mono 16 kHz audio with ffmpeg and runs the first available engine (faster-whisper -> openai-whisper -> whisper.cpp -> your own `--backend command --cmd "tool {input} {output}"`). It prints `TRANSCRIPT_JSON=<path>` for Step 3.
 
-### Step 3: Locate Utterance Spans ($\pm 3$ Turns)
-Scan utterances to isolate every timestamp window where:
-- A proposal, debate, or decision occurs.
-- A commitment or action item is discussed.
-- A deadline or follow-up meeting slot is mentioned.
-Capture $\pm 3$ surrounding speaker turns around each key utterance to preserve full conversational context.
+Choices that change quality:
+- `--language`: set it when you know the main language. Auto-detect can flip on mixed Indonesian/English speech. `--model medium` or `large-v3` is noticeably better for Indonesian than the default `small` if the machine can afford it.
+- `--participants` / `--glossary`: names and jargon are where speech recognition fails most, and a wrong name becomes a wrong assignee. Ask the user for the roster once; it costs nothing.
+- `--diarize` attempts real speaker labels (needs whisperx + a Hugging Face token). Without it, segments carry **no speaker**; that is normal and handled in Step 3.
+- `--normalize` for quiet phone/far-field recordings; `--audio-track N` for multi-track files; `--extract-only` to hand the wav to another tool.
 
-### Step 4: Apply State Overwrite, Coreference & Date Normalization
-Consult `references/temporal-and-state-rules.md` and apply four transformations:
-1. **Dynamic State Overwriting**: Trace every topic chronologically. If a decision or deadline at `[00:10:15]` is changed at `[00:45:30]`, record the first as `[OVERTURNED]` `@[00:10:15 -> 00:45:30]` and the final one as `[ACTIVE]` `@[00:45:30 - 00:46:10]`.
-2. **Write-Time Coreference Resolution**: Rewrite pronouns ("He will fix that module") into self-contained, unambiguous task descriptions ("Budi Santoso will patch the memory leak in the billing service").
-3. **Speaker Roster Grounding**: Only assign tasks to speakers present in `speakers_detected` or explicitly named in the transcript. Otherwise, set `assignee: "Unassigned"` and tag as `[NEEDS-REVIEW]`.
-4. **Relative Temporal Normalization**: Use `relative_calendar` from `/tmp/parsed_meeting.json` to convert all spoken deadlines into `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM:SS`.
+Exit codes: `5` no speech engine (the message lists the options: `pip install faster-whisper`, whisper.cpp, cloud with consent, any CLI, or export the transcript from the meeting tool), `6` ffmpeg missing, `7` no audio, `8` engine failed. On 5, keep the extracted wav and give the user the shortest path to a transcript.
 
-### Step 5: Draft `meeting-report.md`
-Populate `meeting-report.md` following `assets/meeting-report-template.md`:
-- **Section 1**: Executive Summary & Metadata ($T_{\text{meeting}}$, Roster, Duration).
-- **Section 2**: Decision Evolution Log (`[ACTIVE]` and `[OVERTURNED]` version chains + Mermaid state flow).
-- **Section 3**: Committed Action Plan & RACI Matrix (`[ACTIVE]` tasks with DoD, Priority, ISO Due Date, Timestamp Span, and Verbatim Quote).
-- **Section 4**: Human-in-the-Loop Triage Queue (`[NEEDS-REVIEW]` items missing a confirmed owner or deadline).
-- **Section 5**: Cognitive-Friendly Follow-Up Schedule (with 15-minute buffer protection and 3-hour hyperfocus block preservation).
-- **Section 6**: Constrained Action Item JSON Block (```json ... ```) adhering strictly to the schema.
+Speech recognition text is **not ground truth**. Note it in the report's `Input Provenance` line (engine, model, language, diarization yes/no). Per-segment `asr_conf` (0-1) flows into the parsed JSON; see the confidence rubric below.
 
-### Step 6: Validate Report
-Run `validate_meeting.py`:
+### Step 3 - Normalize the transcript and build the calendar
+
 ```bash
-python3 skills/meeting-to-action-plan/scripts/validate_meeting.py meeting-report.md \
-  --transcript-meta /tmp/parsed_meeting.json
-```
-Fix any validation errors (out-of-bounds timestamps, invalid ISO dates, unresolved vague pronouns, invalid JSON schema, or leftover `{{PLACEHOLDERS}}`) and re-run until status 0 (PASS).
-
-### Step 7: Render Interactive HTML Dashboard
-When `meeting-report.html` or `Both` is requested, run:
-```bash
-python3 skills/meeting-to-action-plan/scripts/render_meeting.py meeting-report.md \
-  --output meeting-report.html \
-  --lang <en|id>
+python3 scripts/parse_transcript.py <transcript> --anchor-date <YYYY-MM-DD> \
+  --output ./meeting-work/parsed_meeting.json [--participants "A,B"] [--speaker-map "SPEAKER_00=Budi Santoso;SPEAKER_01=Siti Rahma"] [--rebase] [--time-offset SEC]
 ```
 
-### Step 8: Handover
-Present the generated file paths, explain how the user can load their local `.mp3`/`.mp4` recording in `meeting-report.html` to click-and-seek any timestamp, and list all `[NEEDS-REVIEW]` items requiring human sign-off.
+Outputs `parsed_meeting.json` plus `parsed_meeting.compact.txt` (one line per utterance - read this, and slice it by time range for long meetings). **Read the `[WARN]` lines and `speaker_quality` before doing anything else**:
 
+| `speaker_quality` | Meaning | What you do |
+|---|---|---|
+| `named` | Real names on turns | Proceed. Roster = `speakers_detected`. |
+| `generic` | `SPEAKER_00`, `Speaker A`... | Ask the user who is who (one question, all speakers), re-run with `--speaker-map`. Don't assign owners from generic labels. |
+| `none` | No speaker info (plain Whisper, voice notes) | Proceed under the "no-speaker rules" in `references/input-formats-and-media.md`: an owner must be **named in the quoted turns or the turn just before** ("Budi, can you...?" -> "Yes, I'll take it"); a bare unlabeled "I'll do it" goes to `[NEEDS-REVIEW]`. `name_candidates` in the parsed JSON lists names worth checking. |
+
+Other warnings that matter: `timestamps_synthetic` (input had no timestamps; spans are estimates, say so in the report and expect approximate click-to-seek), wall-clock times (re-run with `--rebase`), generic or single-utterance speakers (possible false roster entries), and a non-confirmed anchor date. Exit code `3` means nothing parsed, `4` means you passed media (go to Step 2).
+
+### Step 4 - Locate spans (+-3 turns, widened when needed)
+
+Scan the compact view for every proposal, debate, decision, commitment, deadline and follow-up mention. For each, read the **3 turns before and after**: someone proposes in turn t-1 and someone else says "okay, I'll do it" in turn t. With unlabeled recognition output the turns are tiny fragments, so widen the window to roughly **+-30 seconds** (whichever is larger). For meetings longer than ~90 minutes, work through the compact file in ~15-minute windows and carry a running ledger of topic -> current state, so a late overwrite is never missed.
+
+### Step 5 - Apply the four transformations
+
+Read `references/temporal-and-state-rules.md`, then:
+1. **State overwrite**: trace each topic chronologically. Superseded entries become `[OVERTURNED]` with `@[old -> new]`, the final one `[ACTIVE]` with `@[start - end]`. Only `[ACTIVE]` items enter the action plan and JSON.
+2. **Coreference resolution**: rewrite pronouns into self-contained tasks - action verb + specific target + outcome ("Patch the Redis connection timeout in the checkout service", not "fix that before Friday").
+3. **Speaker/roster grounding**: assign only people who are in `speakers_detected`/`--participants` or explicitly named in the text. Otherwise `Unassigned` + `[NEEDS-REVIEW]`. Do not infer identity from voice, tone or position in the conversation.
+4. **Date normalization**: look dates up in `relative_calendar` (`tomorrow_besok`, `this_weekday.friday`, `next_weekday.selasa`, `end_of_week_friday_1700`, `end_of_month`). Never do weekday arithmetic yourself. If `this_weekday.<day>.already_passed` is true or `end_of_week_ambiguous` is true, the phrase is ambiguous: pick the likelier reading, say so in the rationale, or send it to review. A spoken "tanggal 15" resolves to the next 15th on or after T_meeting and the month inference should be stated. No stated or inferable deadline -> `TBD` + `[NEEDS-REVIEW]`.
+
+### Step 6 - Draft `meeting-report.md`
+
+Fill `assets/meeting-report-template.md`, every placeholder, all six sections. Rules that the validator enforces, so doing them right the first time saves a loop:
+- **Verbatim quotes are copied from the transcript, character for character** (punctuation and case don't matter, wording does). Join a proposal and its acceptance with ` ... `. If recognition garbled a word, quote it garbled. The validator checks quotes against `parsed_meeting.json`.
+- Every table row or bullet carrying a lifecycle tag also carries an `@[...]` citation. In an Indonesian report keep the word "Verbatim" in quote-column headers: the validator finds quote columns by it.
+- Escape a literal `|` inside a table cell as `\|`.
+- Section 3 rows and the Section 6 JSON must list the same `ACT-xx` ids. `TRI-xx` items live only in Section 4.
+- Follow-up slot (Section 5): 15-minute recovery buffer after the meeting, avoid 09:00-12:00 local (deep-work window) unless the transcript asked for it, ISO start/end so the `.ics` export works, and a 3-point agenda drawn from unresolved tensions.
+- `confidence_score` is a number from the rubric below; never leave a default.
+
+**Confidence rubric**
+- 0.90-1.00: owner and deadline both explicit in the span; named/labeled speaker or text transcript.
+- 0.70-0.89: one of them inferred from +-3 turns or from a relative phrase via the calendar; or owner identified by direct address with an unlabeled reply ("Budi, can you...?" -> "Yes, I'll take it").
+- 0.50-0.69: key words have low `asr_conf` (< 0.6), or the commitment is secondhand ("Siti said she'd...").
+- < 0.50: don't dispatch; put it in `[NEEDS-REVIEW]`.
+Names, numbers and dates in segments with `asr_conf < 0.6` deserve a clarification question rather than a confident value.
+
+### Step 7 - Validate
+
+```bash
+python3 scripts/validate_meeting.py meeting-report.md --transcript-meta ./meeting-work/parsed_meeting.json
+```
+
+Fix every `ERROR` and re-run until it exits 0. Read `WARNING`s too: they flag judgment calls (a due date that disagrees with "besok", a quote that exists but far from its cited time, a due date before the meeting) - correct them or consciously keep them. The validator catches fabricated quotes, invented owners, OVERTURNED/NEEDS-REVIEW items leaking into the JSON, table/JSON drift and out-of-range timestamps; it can't judge whether your summary is *good*, so reread Section 1 against the compact transcript.
+
+### Step 8 - Render the dashboard
+
+```bash
+python3 scripts/render_meeting.py meeting-report.md --output meeting-report.html --lang <en|id> \
+  [--media <recording>] [--offset SEC]
+```
+
+`--media` links the recording (relative path; keep the two files together) so timestamp chips work immediately; for videos the audio plays. Without it the user loads the file in the page. `--offset` shifts seeking for trimmed recordings. The page exports the follow-up `.ics` (with the buffer), a tasks `.ics`, and a tasks `.csv`.
+
+### Step 9 - Handover
+
+Present the files, then tell the user briefly: (1) every `[NEEDS-REVIEW]` item with its clarification question - these need a human; (2) assumptions you made (anchor date, time zone, month inference, speaker attribution); (3) transcript-quality caveats (recognition engine, unlabeled speakers, estimated timestamps); (4) how to use click-to-seek and exports. Keep it short; the report holds the detail.
+
+## Script reference
+
+| Script | Purpose | Key flags |
+|---|---|---|
+| `ingest_media.py` | audio/video -> transcript JSON (captions shortcut, ffmpeg, ASR backends) | `--language --model --participants --glossary --diarize --backend --cmd --extract-only --probe-only --allow-cloud` |
+| `parse_transcript.py` | any transcript -> utterances + roster + calendar | `--anchor-date --speaker-map --participants --rebase --time-offset --merge-gap` |
+| `validate_meeting.py` | structure + grounding checks | `--transcript-meta --strict --json` |
+| `render_meeting.py` | report -> interactive HTML | `--lang --media --offset --template` |
+
+Details on formats, engines, diarization, privacy and troubleshooting: `references/input-formats-and-media.md`.

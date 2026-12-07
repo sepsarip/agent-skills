@@ -1,9 +1,11 @@
 # Meeting Intelligence & Action Plan: {{MEETING_TITLE}}
 
-* **Meeting Anchor Date ($T_{\text{meeting}}$)**: `{{MEETING_DATE_ISO}}`
+* **Meeting Anchor Date (T_meeting)**: `{{MEETING_DATE_ISO}}` ({{ANCHOR_SOURCE}})
+* **Time Zone**: `{{TIMEZONE}}`
 * **Recording Duration**: `{{TOTAL_DURATION}}`
 * **Verified Speaker Roster**: {{SPEAKER_ROSTER}}
 * **Source File**: `{{SOURCE_FILE}}`
+* **Input Provenance & Transcript Quality**: {{INPUT_PROVENANCE}}
 
 ---
 
@@ -15,7 +17,7 @@
 
 ## 2. Decision Evolution Log & Tension Mapping
 
-Traces proposals, debates, and state overwrites (`[OVERTURNED]` $\rightarrow$ `[ACTIVE]`) across the meeting timeline:
+Traces proposals, debates, and state overwrites (`[OVERTURNED]` → `[ACTIVE]`) across the meeting timeline. Escape any `|` inside a table cell as `\|`:
 
 | Decision ID | Topic / Entity | Lifecycle State | Timestamp Span | Resolution / State Value | Rationale & Verbatim Context |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -35,9 +37,9 @@ flowchart LR
 
 All tasks below have passed coreference resolution, speaker grounding, and temporal normalization:
 
-| Task ID | Task Name (Self-Contained) | Assignee (R) | RACI (A/C/I) | Priority | Due Date (ISO) | State & Timestamp | Definition of Done (DoD) |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `ACT-01` | {{TASK_1_NAME}} | **{{TASK_1_ASSIGNEE}}** | A: {{TASK_1_ACC}} | `{{TASK_1_PRIO}}` | `{{TASK_1_DUE}}` | `[ACTIVE]` `@[{{TASK_1_TS}}]` | {{TASK_1_DOD}} |
+| Task ID | Task Name (Self-Contained) | Assignee (R) | RACI (A/C/I) | Priority | Due Date (ISO) | State & Timestamp | Definition of Done (DoD) | Verbatim Quote |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `ACT-01` | {{TASK_1_NAME}} | **{{TASK_1_ASSIGNEE}}** | A: {{TASK_1_ACC}} | `{{TASK_1_PRIO}}` | `{{TASK_1_DUE}}` | `[ACTIVE]` `@[{{TASK_1_TS}}]` | {{TASK_1_DOD}} | "{{TASK_1_QUOTE}}" |
 
 ---
 
@@ -56,7 +58,7 @@ Items requiring manager/team confirmation due to missing owner (Unassigned), unc
 Incorporates 15-minute cognitive transition buffers and preserves morning hyperfocus blocks:
 
 - **Follow-Up Session**: {{FOLLOWUP_TITLE}} `[ACTIVE]` `@[{{FOLLOWUP_TS}}]`
-- **Proposed Slot (ISO)**: {{FOLLOWUP_START_ISO}} to {{FOLLOWUP_END_ISO}} (+15m Cognitive Buffer until {{FOLLOWUP_BUFFER_END}})
+- **Proposed Slot (ISO)**: {{FOLLOWUP_START_ISO}} to {{FOLLOWUP_END_ISO}} (+15m Cognitive Buffer until {{FOLLOWUP_BUFFER_END}}, `{{TIMEZONE}}`)
 - **Attendees**: {{FOLLOWUP_ATTENDEES}}
 - **3-Point Agenda & Pre-Read**:
   1. {{AGENDA_ITEM_1}}
@@ -81,7 +83,7 @@ Incorporates 15-minute cognitive transition buffers and preserves morning hyperf
     "definition_of_done": "{{TASK_1_DOD}}",
     "context_timestamp": "[{{TASK_1_TS}}]",
     "verbatim_source_quote": "{{TASK_1_QUOTE}}",
-    "confidence_score": 0.95
+    "confidence_score": {{TASK_1_CONFIDENCE}}
   }
 ]
 ```

@@ -1,0 +1,5 @@
+[00:00:05] Budi: Kita mulai ya.
+00:10 to 00:15 | Siti: Saya ambil tugas QA.
+14:22 - 15:05 | Budi: Deadline Jumat.
+Budi: line with no timestamp at all
+Siti: another untimestamped line

@@ -45,3 +45,20 @@ When scheduling follow-up meetings or work blocks:
 2. **Hyperfocus Protection**: Avoid scheduling routine sync meetings inside core deep-work windows (`09:00 - 12:00` local time) unless explicitly requested in the transcript.
 3. **Pre-Read & 3-Point Agenda**: Every follow-up meeting invite must include a clear Objective and a 3-point Agenda derived from unresolved meeting tensions.
 
+
+---
+
+## 6. Calendar-lookup details (added in v0.2.0)
+`relative_calendar` in `parsed_meeting.json` now contains explicit lookups so no weekday arithmetic is done by hand:
+* `this_weekday.<day>` / `next_weekday.<day>` (English and Indonesian day names, lowercase: `friday`, `jumat`) -> `{date_iso, already_passed, is_today}`.
+* `end_of_week_friday_1700`, `end_of_week_ambiguous` (true when the meeting was on a weekend; read `end_of_week_note`), `end_of_month`, `next_week_monday`, `same_weekday_next_week`.
+* **Already-passed rule**: if someone says "this Monday" and `already_passed` is true, the phrase is ambiguous (likely *next* Monday). Choose the likelier reading, state it in the rationale, or route to `[NEEDS-REVIEW]`.
+* **"Minggu depan / next week"** without a weekday -> do not invent a day; use `same_weekday_next_week` only if the speaker implies "same day next week", else `[NEEDS-REVIEW]` or the Monday of next week with a stated assumption.
+* **"Tanggal N / the Nth"** -> the next occurrence of day N on or after T_meeting; state the month inference in the rationale.
+* Year boundaries are handled by the calendar (ISO weeks are computed from dates, not week numbers).
+
+## 7. Locate window when speakers are unlabeled
+Short unlabeled recognition fragments make "+-3 turns" too narrow. Use +-3 turns **or +-30 seconds, whichever covers more**. For attribution without speaker labels follow `input-formats-and-media.md` section 4.
+
+## 8. Estimated timestamps
+If `timestamps_synthetic` is true (input had no timestamps), citations are estimates from word counts. Keep them in the report (the format requires them) but say so in the Input Provenance line.

@@ -58,6 +58,12 @@
     }
     .audio-dock input[type="file"] { font-size: 11px; color: var(--muted); max-width: 210px; }
     audio { height: 30px; outline: none; }
+    .audio-dock { flex-wrap: wrap; }
+    .offset { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+    .offset input { width: 64px; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 3px 6px; font-size: 12px; }
+    code { background: #0b1120; border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px;
+      font-size: 0.85em; color: #93c5fd; }
     .container { max-width: 1180px; margin: 28px auto; padding: 0 24px; }
     h1 { font-size: 1.9rem; color: var(--accent); margin-bottom: 14px; }
     h2 {
@@ -163,10 +169,15 @@
       <span>⚡ {{REPORT_TITLE}}</span>
     </div>
     <div class="audio-dock">
-      <span>🎧 Load Recording:</span>
+      <span data-i18n="loadRec">🎧 Load recording:</span>
       <input type="file" id="audioInput" accept="audio/*,video/*" />
-      <audio id="mediaPlayer" controls></audio>
-      <button class="btn" onclick="downloadICS()">📅 Export .ics Calendar</button>
+      <audio id="mediaPlayer" controls{{MEDIA_ATTR}}></audio>
+      <label class="offset"><span data-i18n="offset">Offset (s):</span>
+        <input type="number" id="offsetInput" step="1" value="{{INITIAL_OFFSET}}" />
+      </label>
+      <button class="btn" id="btnFollow" data-i18n="followUp">📅 Follow-up .ics</button>
+      <button class="btn" id="btnTasksIcs" data-i18n="tasksIcs">✅ Tasks .ics</button>
+      <button class="btn" id="btnTasksCsv" data-i18n="tasksCsv">⬇️ Tasks .csv</button>
     </div>
   </header>
 
@@ -176,71 +187,153 @@
 
   <div class="toast" id="toastBox"></div>
 
+  <script type="application/json" id="report-data">{{REPORT_DATA_JSON}}</script>
   <script src="{{MERMAID_CDN}}"></script>
   <script>
-    if (window.mermaid) {
-      mermaid.initialize({ startOnLoad: true, theme: 'dark' });
-    }
+    if (window.mermaid) { mermaid.initialize({ startOnLoad: true, theme: 'dark' }); }
+
+    const LANG = document.documentElement.lang === 'id' ? 'id' : 'en';
+    const I18N = {
+      en: {
+        loadRec: '🎧 Load recording:', offset: 'Offset (s):',
+        followUp: '📅 Follow-up .ics', tasksIcs: '✅ Tasks .ics', tasksCsv: '⬇️ Tasks .csv',
+        loaded: 'Loaded {name}. Click any timestamp chip to jump to that moment.',
+        noAudio: 'Timestamp {ts} ({secs}s) selected. Load your recording above to play it.',
+        seeking: 'Jumping to {ts} ...',
+        noSlot: 'No follow-up slot found in Section 5 (needs ISO start and end times).',
+        noTasks: 'No active tasks with a due date to export.'
+      },
+      id: {
+        loadRec: '🎧 Muat rekaman:', offset: 'Offset (dtk):',
+        followUp: '📅 .ics tindak lanjut', tasksIcs: '✅ .ics tugas', tasksCsv: '⬇️ .csv tugas',
+        loaded: 'Rekaman {name} dimuat. Klik chip waktu mana pun untuk melompat.',
+        noAudio: 'Waktu {ts} ({secs} dtk) dipilih. Muat rekaman di atas untuk memutarnya.',
+        seeking: 'Melompat ke {ts} ...',
+        noSlot: 'Jadwal tindak lanjut tidak ditemukan di Bagian 5 (butuh waktu mulai & selesai ISO).',
+        noTasks: 'Tidak ada tugas aktif bertanggal untuk diekspor.'
+      }
+    };
+    const t = (k, v) => (I18N[LANG][k] || k).replace(/\{(\w+)\}/g, (_, n) => (v && v[n] != null ? v[n] : ''));
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+
+    let DATA = { tasks: [], followup: null, title: document.title };
+    try { DATA = JSON.parse(document.getElementById('report-data').textContent); } catch (e) {}
+
     const audioInput = document.getElementById('audioInput');
     const mediaPlayer = document.getElementById('mediaPlayer');
+    const offsetInput = document.getElementById('offsetInput');
     const toastBox = document.getElementById('toastBox');
 
     function showToast(msg) {
       toastBox.textContent = msg;
       toastBox.style.display = 'block';
-      setTimeout(() => { toastBox.style.display = 'none'; }, 3500);
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => { toastBox.style.display = 'none'; }, 3500);
     }
 
     audioInput.addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      const url = URL.createObjectURL(file);
-      mediaPlayer.src = url;
-      showToast(`Loaded local recording: ${file.name}. Click any @[HH:MM:SS] badge to seek!`);
+      mediaPlayer.src = URL.createObjectURL(file);
+      showToast(t('loaded', { name: file.name }));
     });
 
-    function parseTimeToSeconds(hms) {
-      const parts = hms.trim().split(':').map(Number);
-      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
-      if (parts.length === 2) return parts[0] * 60 + parts[1];
-      return 0;
+    function toSeconds(hms) {
+      const p = hms.trim().split(':').map(Number);
+      return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p.length === 2 ? p[0] * 60 + p[1] : 0;
     }
 
-    function seekToTimestamp(tsString) {
-      const match = tsString.match(/(\d{1,2}:\d{2}(?::\d{2})?)/);
-      if (!match) return;
-      const secs = parseTimeToSeconds(match[1]);
-      if (!mediaPlayer.src) {
-        showToast(`Timestamp ${match[1]} (${secs}s) selected. Load your audio file above to play!`);
+    // Delegated handler: works for every chip, no inline JS needed.
+    document.addEventListener('click', (e) => {
+      const chip = e.target.closest('.ts-chip');
+      if (!chip) return;
+      const ts = chip.dataset.ts;
+      const secs = Math.max(0, toSeconds(ts) + (parseFloat(offsetInput.value) || 0));
+      if (!mediaPlayer.currentSrc && !mediaPlayer.getAttribute('src')) {
+        showToast(t('noAudio', { ts, secs }));
         return;
       }
       mediaPlayer.currentTime = secs;
-      mediaPlayer.play();
-      showToast(`Seeking recording to ${match[1]}...`);
-    }
+      const p = mediaPlayer.play();
+      if (p && p.catch) p.catch(() => {});
+      showToast(t('seeking', { ts }));
+    });
 
-    function downloadICS() {
-      const title = document.title || 'Follow-Up Meeting';
-      const now = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-      const ics = [
-        'BEGIN:VCALENDAR',
-        'VERSION:2.0',
-        'PRODID:-//Meeting Intelligence Skill//EN',
-        'BEGIN:VEVENT',
-        `UID:${Date.now()}@meeting-skill.local`,
-        `DTSTAMP:${now}`,
-        `SUMMARY:${title} (Follow-Up + 15m Buffer)`,
-        'DESCRIPTION:Generated by meeting-to-action-plan skill with 15-minute cognitive buffer protection.',
-        'END:VEVENT',
-        'END:VCALENDAR'
-      ].join('\r\n');
-      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'meeting-followup.ics';
-      a.click();
+    // ---------- iCalendar helpers (RFC 5545) ----------
+    const esc = s => String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/;/g, '\\;')
+      .replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+    const fold = line => { const out = []; let l = line;
+      while (l.length > 74) { out.push(l.slice(0, 74)); l = ' ' + l.slice(74); } out.push(l); return out.join('\r\n'); };
+    const hasTz = iso => /(Z|[+-]\d{2}:\d{2})$/.test(iso);
+    const pad = n => String(n).padStart(2, '0');
+    const fmtUTC = d => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T` +
+                        `${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}`;
+    function icsDT(iso) {            // -> {p: params, v: value}
+      if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return { p: ';VALUE=DATE', v: iso.replace(/-/g, '') };
+      if (hasTz(iso)) return { p: '', v: fmtUTC(new Date(iso)) + 'Z' };
+      return { p: '', v: fmtUTC(new Date(iso.length === 16 ? iso + ':00Z' : iso + 'Z')) };   // floating local time
     }
+    function plusMinutes(iso, m) {
+      const d = new Date(hasTz(iso) ? iso : (iso.length === 16 ? iso + ':00Z' : iso + 'Z'));
+      d.setUTCMinutes(d.getUTCMinutes() + m);
+      return hasTz(iso) ? d.toISOString() : d.toISOString().replace(/\.\d+Z$/, '').replace('Z', '');
+    }
+    const stamp = () => fmtUTC(new Date()) + 'Z';
+    function calendar(bodyLines) {
+      return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//meeting-to-action-plan//EN', 'CALSCALE:GREGORIAN']
+        .concat(bodyLines, ['END:VCALENDAR']).map(fold).join('\r\n') + '\r\n';
+    }
+    function download(name, mime, text) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: mime + ';charset=utf-8' }));
+      a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    }
+    const slug = s => (s || 'meeting').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40).replace(/-$/, '') || 'meeting';
+
+    document.getElementById('btnFollow').addEventListener('click', () => {
+      const f = DATA.followup;
+      if (!f || !f.start || !f.end) { showToast(t('noSlot')); return; }
+      const s = icsDT(f.start), e = icsDT(f.end), bufEnd = icsDT(plusMinutes(f.end, 15));
+      const desc = ['Agenda:'].concat((f.agenda || []).map((a, i) => `${i + 1}. ${a}`),
+        f.attendees ? ['', 'Attendees: ' + f.attendees] : []).join('\n');
+      const uid = Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+      download(`followup-${slug(f.title)}.ics`, 'text/calendar', calendar([
+        'BEGIN:VEVENT', `UID:${uid}@meeting-skill.local`, `DTSTAMP:${stamp()}`,
+        `DTSTART${s.p}:${s.v}`, `DTEND${e.p}:${e.v}`, `SUMMARY:${esc(f.title || DATA.title)}`,
+        `DESCRIPTION:${esc(desc)}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT15M',
+        `DESCRIPTION:${esc(f.title || DATA.title)}`, 'END:VALARM', 'END:VEVENT',
+        'BEGIN:VEVENT', `UID:${uid}-buffer@meeting-skill.local`, `DTSTAMP:${stamp()}`,
+        `DTSTART${e.p}:${e.v}`, `DTEND${bufEnd.p}:${bufEnd.v}`,
+        `SUMMARY:${esc('Recovery buffer: ' + (f.title || DATA.title))}`, 'TRANSP:OPAQUE', 'END:VEVENT'
+      ]));
+    });
+
+    const dated = () => (DATA.tasks || []).filter(x => x.due_date_iso && x.due_date_iso !== 'TBD');
+    document.getElementById('btnTasksIcs').addEventListener('click', () => {
+      const tasks = dated();
+      if (!tasks.length) { showToast(t('noTasks')); return; }
+      const prio = { critical: 1, high: 1, medium: 5, low: 9 };
+      const lines = [];
+      tasks.forEach(x => {
+        const due = icsDT(x.due_date_iso);
+        lines.push('BEGIN:VTODO', `UID:${x.task_id}-${Date.now()}@meeting-skill.local`, `DTSTAMP:${stamp()}`,
+          `DUE${due.p}:${due.v}`, `SUMMARY:${esc(x.task_name)}`,
+          `DESCRIPTION:${esc([`Owner: ${x.assignee}`, `Done when: ${x.definition_of_done || ''}`,
+            `Source ${x.context_timestamp || ''}: "${x.verbatim_source_quote || ''}"`].join('\n'))}`,
+          `PRIORITY:${prio[String(x.priority || '').toLowerCase()] || 0}`, 'STATUS:NEEDS-ACTION', 'END:VTODO');
+      });
+      download(`tasks-${slug(DATA.title)}.ics`, 'text/calendar', calendar(lines));
+    });
+
+    document.getElementById('btnTasksCsv').addEventListener('click', () => {
+      const tasks = DATA.tasks || [];
+      if (!tasks.length) { showToast(t('noTasks')); return; }
+      const cols = ['task_id', 'task_name', 'assignee', 'due_date_iso', 'priority', 'status',
+                    'definition_of_done', 'context_timestamp', 'verbatim_source_quote', 'confidence_score'];
+      const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const csv = [cols.join(',')].concat(tasks.map(x => cols.map(c => q(x[c])).join(','))).join('\r\n');
+      download(`tasks-${slug(DATA.title)}.csv`, 'text/csv', '\ufeff' + csv);   // BOM: Excel reads UTF-8 correctly
+    });
   </script>
 </body>
 </html>
-

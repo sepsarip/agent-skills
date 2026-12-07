@@ -1,0 +1,7 @@
+{"language":"en","segments":[
+ {"start":0.0,"end":9.0,"text":" Okay team, quick sync on the invoice export. Budi, can you fix the CSV encoding bug by Friday?","avg_logprob":-0.12},
+ {"start":9.5,"end":12.0,"text":" Yes, I'll take it.","avg_logprob":-0.20},
+ {"start":12.5,"end":20.0,"text":" Also somebody needs to update the pricing page copy.","avg_logprob":-0.15},
+ {"start":20.5,"end":24.0,"text":" I can do that next week.","avg_logprob":-0.25},
+ {"start":24.5,"end":33.0,"text":" And Siti mentioned she'll review the release notes tomorrow.","avg_logprob":-0.18}
+]}

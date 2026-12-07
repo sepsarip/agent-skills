@@ -1,0 +1,11 @@
+1
+00:00:01,000 --> 00:00:04,000
+José: Halo semua, kita mulai.
+
+2
+00:00:04,500 --> 00:00:09,000
+Siti: Action item: Budi kirim laporan hari Rabu.
+
+3
+00:00:09,500 --> 00:00:12,000
+Rapat dimulai jam 10: semua hadir.

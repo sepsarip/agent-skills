@@ -1,0 +1,25 @@
+WEBVTT - Sprint Planning
+Kind: captions
+Language: id
+
+NOTE this is a comment block
+
+1
+00:00:05.000 --> 00:00:12.000
+<v Budi Santoso>Oke, untuk checkout service, kita deploy hari Jumat ini ya.</v>
+
+2
+00:00:12.500 --> 00:00:20.000
+<v Siti Rahma>Setuju, tapi QA butuh waktu. Gimana kalau next Tuesday?</v>
+
+3
+00:10:15.000 --> 00:10:25.000
+<v Budi Santoso>Fine, deploy next Tuesday. Siti, tolong benerin timeout Redis di checkout service.</v>
+
+4
+00:10:26.000 --> 00:10:30.000
+<v Siti Rahma>Oke, besok aku kerjain.</v>
+
+5
+00:45:30.000 --> 00:45:50.000
+<v José Álvarez>Actually kita undur deploy ke tanggal 15 ya, I'll update the runbook by end of week.</v>
