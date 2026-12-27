@@ -2,7 +2,7 @@
 
 `validate_deck.py` prints `ERROR` (fails the run) and `WARNING` (passes, unless `--strict`) lines as
 `slide N  CODE: message`. Suppress a code you have consciously rejected with `--ignore CODE[,CODE]`; record why in the
-handover. `tests/run_tests.py` checks that every code in the script is listed here.
+handover. Every code in `scripts/validate_deck.py` is documented below.
 
 Level: **E** error, **W** warning, **Es** error only in `--mode share`.
 

@@ -19,6 +19,7 @@ Python 3.8+ standard library only.
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import os
 import re
@@ -28,6 +29,7 @@ import zipfile
 from collections import Counter
 from pathlib import Path
 from typing import Dict, List, Optional
+from xml.etree import ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deckkit as dk  # noqa: E402
@@ -89,19 +91,42 @@ def read_text(path: Path, max_bytes: int) -> Optional[str]:
     return data.decode("utf-8", errors="replace")
 
 
+def _parse_xml_bytes(raw: bytes) -> ET.Element:
+    try:
+        return ET.fromstring(raw)
+    except ET.ParseError:
+        cleaned = re.sub(rb"<(/?)[A-Za-z0-9_]+:", rb"<\1", raw)
+        cleaned = re.sub(rb"\s+[A-Za-z0-9_]+:([A-Za-z0-9_]+=)", rb" \1", cleaned)
+        return ET.fromstring(cleaned)
+
+
 def read_docx(path: Path) -> Optional[str]:
     try:
         if path.stat().st_size > 8 * 1024 * 1024:
             return None
         with zipfile.ZipFile(path) as z:
-            xml = z.read("word/document.xml").decode("utf-8", errors="replace")
-    except (OSError, KeyError, zipfile.BadZipFile):
+            info = z.getinfo("word/document.xml")
+            if info.file_size > 32 * 1024 * 1024:
+                return None
+            raw = z.read(info)
+        root = _parse_xml_bytes(raw)
+    except (OSError, KeyError, zipfile.BadZipFile, ET.ParseError):
         return None
-    xml = re.sub(r"</w:p>", "\n", xml)
-    xml = re.sub(r"<w:tab/>", "\t", xml)
-    text = re.sub(r"<[^>]+>", "", xml)
-    return (text.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"')
-            .replace("&apos;", "'"))
+    lines: List[str] = []
+    for elem in root.iter():
+        if elem.tag.rsplit("}", 1)[-1] != "p":
+            continue
+        parts: List[str] = []
+        for node in elem.iter():
+            tag = node.tag.rsplit("}", 1)[-1]
+            if tag == "t" and node.text:
+                parts.append(node.text)
+            elif tag == "tab":
+                parts.append("\t")
+            elif tag in ("br", "cr"):
+                parts.append(" ")
+        lines.append(html.unescape("".join(parts)))
+    return "\n".join(lines)
 
 
 def strip_markup(text: str) -> List[str]:

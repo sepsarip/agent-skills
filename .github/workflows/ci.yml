@@ -34,7 +34,7 @@ jobs:
           python3 -m unittest discover -s tests/dataflow-generator -v
           python3 -m unittest discover -s tests/license-audit -v
           python3 -m unittest discover -s tests/meeting-to-action-plan -v
-          python3 tests/pitch-deck-generator/run_tests.py
+          python3 -m unittest discover -s tests/pitch-deck-generator -v
           python3 -m unittest discover -s tests/urs-generator -v
           python3 -m unittest discover -s tests/user-manual-generator -v
 

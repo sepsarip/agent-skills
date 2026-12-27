@@ -73,6 +73,3 @@ The renderer refuses a document that fails validation. The result is one self-co
 
 ### 7. Hand over
 Run `validate_urs.py ... --summary` and give the user, in this order: the two files (`.md` for version control, `.html` for stakeholder review), the counts, the **decisions needed** list (every A0 and `[TBD]` item with what must be confirmed), any waivers, and any warnings you consciously left. Keep it short; the user opens the files for detail.
-
-## If you change the scripts
-Run `python3 -m unittest discover -s tests/urs-generator -v` from the repository root. Each `test_bug_*` case pins a defect that once let a bad document through, so a failure there means a regression.
