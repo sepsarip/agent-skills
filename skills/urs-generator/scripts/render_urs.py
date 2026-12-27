@@ -169,8 +169,17 @@ def render_list(items, ctx):
     return "".join(out)
 
 
+def _split_row(line: str):
+    inner = line.strip()
+    if inner.startswith("|"):
+        inner = inner[1:]
+    if inner.endswith("|") and not inner.endswith(r"\|"):
+        inner = inner[:-1]
+    return [c.strip().replace(r"\|", "|") for c in re.split(r"(?<!\\)\|", inner)]
+
+
 def render_table(rows, ctx):
-    cells = [[c.strip() for c in r.strip().strip("|").split("|")] for r in rows]
+    cells = [_split_row(r) for r in rows]
     head = None
     if len(cells) > 1 and TABLE_SEP.match(rows[1].strip()) and "-" in rows[1]:
         head, cells = cells[0], cells[2:]

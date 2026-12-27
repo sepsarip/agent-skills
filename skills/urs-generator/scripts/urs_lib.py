@@ -387,6 +387,10 @@ def lint(doc: Doc, evidence_ids: set | None = None) -> list:
         if m:
             add("AMBIGUOUS", "error", f"vague term `{m.group(0)}`; replace with a measurable value or "
                                       f"[TBD]: {raw.strip()[:90]}", i)
+        no_code = re.sub(r"`[^`]*`", "", text)
+        pm = re.search(r"<(Product\s+name|Role|YYYY-MM-DD|action|state|value|trigger|system|outcome|feature|name|number|unit|source|actor|metric|title|reason)>", no_code, re.I)
+        if pm:
+            add("PLACEHOLDER", "error", f"unreplaced template placeholder `{pm.group(0)}`: {raw.strip()[:90]}", i)
 
     # ---- document-level story rules --------------------------------------
     stories = doc.stories
@@ -401,7 +405,21 @@ def lint(doc: Doc, evidence_ids: set | None = None) -> list:
     sec2 = ""
     if 2 in doc.sections:
         a, b = doc.sections[2]
-        sec2 = " ".join(L[a:b]).lower()
+        # Scope actor lookup strictly to subsection 2.1 (Actors), stopping at the next ### heading.
+        sub_start = None
+        sub_end = b
+        for idx in range(a, b):
+            ln = L[idx].strip()
+            if re.match(r"^###\s+2\.1\b", ln):
+                sub_start = idx
+                continue
+            if sub_start is not None and re.match(r"^###\s+", ln):
+                sub_end = idx
+                break
+        if sub_start is not None:
+            sec2 = " ".join(L[sub_start:sub_end]).lower()
+        else:
+            sec2 = " ".join(L[a:b]).lower()
 
     sig: dict = {}
     for s in stories:
