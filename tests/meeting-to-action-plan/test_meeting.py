@@ -103,6 +103,22 @@ class TestParser(_MeetingTestBase):
         res = run_script(SCRIPTS / "parse_transcript.py", media)
         self.assertEqual(res.returncode, 4)
 
+    def test_subsecond_json_segment_preserves_nonzero_span(self) -> None:
+        sub = self.tmp / "sub.json"
+        sub.write_text(json.dumps({"segments": [{"start": 12.1, "end": 12.8, "text": "Siap."}]}), encoding="utf-8")
+        res = run_script(SCRIPTS / "parse_transcript.py", sub, "--anchor-date", "2026-11-30", "--output", self.tmp / "sub.p.json")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        u = json.loads((self.tmp / "sub.p.json").read_text(encoding="utf-8"))["utterances"][0]
+        self.assertEqual(u["start_sec"], 12)
+        self.assertEqual(u["end_sec"], 13)
+
+    def test_meeting_lib_helpers(self) -> None:
+        if str(SCRIPTS) not in sys.path:
+            sys.path.insert(0, str(SCRIPTS))
+        import meeting_lib
+        self.assertEqual(meeting_lib.hms_to_seconds("01:02:03"), 3723)
+        self.assertEqual(meeting_lib.split_row('| a \\| b | c |'), ["a | b", "c"])
+
 
 class TestCalendar(_MeetingTestBase):
     def test_year_boundary_and_bilingual_weekdays(self) -> None:

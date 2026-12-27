@@ -34,13 +34,17 @@ from collections import Counter
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
+from meeting_lib import WEEKDAYS_EN, WEEKDAYS_ID, hms_to_seconds
+
 MEDIA_EXT = {
     ".mp3", ".mp4", ".m4a", ".wav", ".ogg", ".oga", ".opus", ".webm", ".mkv",
     ".mov", ".flac", ".aac", ".amr", ".wma", ".avi", ".3gp", ".m4v",
 }
 UNKNOWN = "Unknown_Speaker"
-WEEKDAYS_EN = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-WEEKDAYS_ID = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
 MONTHS_STOP = {
     "january", "february", "march", "april", "may", "june", "july", "august", "september",
     "october", "november", "december", "januari", "februari", "maret", "mei", "juni", "juli",
@@ -62,11 +66,6 @@ def normalize_hms(raw_ts: str) -> str:
     if len(parts) == 3:
         return f"{parts[0]:02d}:{parts[1]:02d}:{parts[2]:02d}"
     return "00:00:00"
-
-
-def hms_to_seconds(hms: str) -> int:
-    parts = [int(p) for p in hms.split(":")]
-    return parts[0] * 3600 + parts[1] * 60 + parts[2]
 
 
 def seconds_to_hms(sec: int) -> str:
@@ -358,12 +357,21 @@ def parse_json_transcript(content: str):
             continue
         if cpp:
             off = seg.get("offsets") or {}
-            s_sec, e_sec = int(off.get("from", 0) / 1000), int(off.get("to", 0) / 1000)
+            raw_s_sec = float(off.get("from", 0)) / 1000.0
+            raw_e_sec = float(off.get("to", 0)) / 1000.0
+            s_sec = int(math.floor(raw_s_sec))
+            e_sec = max(s_sec + 1, int(math.ceil(raw_e_sec))) if raw_e_sec > raw_s_sec else int(raw_e_sec)
         else:
             raw_s = seg.get("start", seg.get("start_time", 0)) or 0
             raw_e = seg.get("end", seg.get("end_time"))
-            s_sec = int(float(raw_s) / (1000 if ms else 1))
-            e_sec = int(float(raw_e) / (1000 if ms else 1)) if raw_e is not None else None
+            scale = 1000.0 if ms else 1.0
+            raw_s_sec = float(raw_s) / scale
+            s_sec = int(math.floor(raw_s_sec))
+            if raw_e is not None:
+                raw_e_sec = float(raw_e) / scale
+                e_sec = max(s_sec + 1, int(math.ceil(raw_e_sec))) if raw_e_sec > raw_s_sec else int(raw_e_sec)
+            else:
+                e_sec = None
         text = clean_text(str(seg.get("text") or seg.get("transcript") or ""))
         if not text:
             continue
