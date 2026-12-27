@@ -4,6 +4,18 @@
 
 ---
 
+## 📦 Installation
+
+```bash
+npx skills add sepsarip/agent-skills --skill code-to-business-flow
+```
+
+## 💬 Usage Example
+
+> *"Explain the business flow of this repository and generate a visual journey report."*
+
+---
+
 ## 📌 Overview
 
 Code reveals **what** happens, but rarely **why**. When onboarding onto an unfamiliar codebase, preparing specifications for stakeholders, or reverse-engineering legacy systems, developers and AI agents often make guesses about business intent.

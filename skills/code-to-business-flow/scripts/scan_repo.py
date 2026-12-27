@@ -21,12 +21,15 @@ Diagnostics go to stderr; JSON goes to stdout or --output.
 Example:
   scan_repo.py ./my-app --output /tmp/scan.json
 """
+from __future__ import annotations
+
 import argparse
 import json
 import os
 import re
 import sys
 from collections import Counter, defaultdict
+from typing import Any, Dict, List, Optional, Sequence
 
 SKIP_DIRS = {
     ".git", "node_modules", "vendor", "dist", "build", ".next", ".nuxt", "__pycache__",
@@ -153,7 +156,7 @@ def scan(root, cap, extra_skip):
     ext_count = Counter()
     manifests, scanned, skipped_big = [], 0, 0
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in skip)
+        dirnames[:] = sorted(d for d in dirnames if d not in skip and not d.startswith("."))
         for name in sorted(filenames):
             rel = os.path.relpath(os.path.join(dirpath, name), root).replace(os.sep, "/")
             if name in MANIFESTS and rel.count("/") <= 2:
@@ -241,8 +244,14 @@ def main(argv=None):
     if args.output == "-":
         print(text)
     else:
-        with open(args.output, "w", encoding="utf-8") as fh:
-            fh.write(text + "\n")
+        out_dir = os.path.dirname(os.path.abspath(args.output))
+        try:
+            os.makedirs(out_dir, exist_ok=True)
+            with open(args.output, "w", encoding="utf-8") as fh:
+                fh.write(text + "\n")
+        except OSError as e:
+            print(f"Error: cannot write output file: {e}", file=sys.stderr)
+            return 2
         print(f"Wrote {args.output}: {result['scanned_files']} files scanned.", file=sys.stderr)
     return 0
 

@@ -21,15 +21,22 @@ Code shows **what** happens, rarely **why**. An agent that forgets this writes f
 Copy this checklist and tick it off:
 
 ```
+- [ ] 0. Pre-flight check (`python3 --version` 3.8+)
 - [ ] 1. Scope & choose output format
-- [ ] 2. Map the repo (scripts/scan_repo.py)
+- [ ] 2. Map the repo ($SKILL_DIR/scripts/scan_repo.py)
 - [ ] 3. Choose flows and state the plan
 - [ ] 4. Trace each flow end to end
 - [ ] 5. Write report.md from assets/report-template.md
-- [ ] 6. Validate (scripts/validate_report.py) and fix until it exits 0
-- [ ] 7. Render (scripts/render_report.py, if HTML or Both requested)
+- [ ] 6. Validate ($SKILL_DIR/scripts/validate_report.py) and fix until it exits 0
+- [ ] 7. Render ($SKILL_DIR/scripts/render_report.py, if HTML or Both requested)
 - [ ] 8. Hand over: paths, summary, open questions
 ```
+
+> Resolve `SKILL_DIR` once to the folder containing this `SKILL.md` so commands work from any target repository root.
+
+### 0. Pre-flight check
+
+Verify `python3 --version` is 3.8+ (standard library only, offline-first).
 
 ### 1. Scope
 
@@ -66,7 +73,7 @@ Keep its three-layer shape (headings are translated to the report language, orde
 
 1. **Summary** for a reader with two minutes: what the app is for, who uses it, one journey diagram, the flows in one line each.
 2. **Flows**, one level-3 section per flow: steps, diagram, status lifecycle, business rules table, failure paths.
-3. **Technical detail**: coverage (what you read and what you skipped), entities, integrations, evidence index, open questions.
+3. **Technical detail**: coverage (what you read and what you skipped), entities, integrations, open questions.
 
 ### 6. Validate
 

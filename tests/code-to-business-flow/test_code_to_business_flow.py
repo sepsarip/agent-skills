@@ -131,6 +131,50 @@ class TestCodeToBusinessFlow(unittest.TestCase):
             self.assertNotIn("<script>alert('xss')</script>", html_out)
             self.assertIn("&lt;script&gt;alert(&#x27;xss&#x27;)&lt;/script&gt;", html_out)
 
+    def test_validate_inline_code_and_extensionless_ref_and_strict(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "Dockerfile").write_text("FROM python:3.12\nCMD ['python']\n", encoding="utf-8")
+            report_text = VALID_REPORT.replace(
+                "| BR-1 | Order requires positive total. | [FACT] | `app.py:2` |",
+                "| BR-1 | Container runs `{{ user.name }}`. | [FACT] | `Dockerfile:2` |",
+            )
+            report = root / "report.md"
+            report.write_text(report_text, encoding="utf-8")
+            res = run_script("validate_report.py", str(report), "--root", str(root))
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+            # Without [UNKNOWN], --strict must fail.
+            no_unknown = report_text.replace("| BR-2 | Confirmation email is queued? | [UNKNOWN] | Pending confirmation |\n", "")
+            report.write_text(no_unknown, encoding="utf-8")
+            res_strict = run_script("validate_report.py", str(report), "--root", str(root), "--strict")
+            self.assertEqual(res_strict.returncode, 1)
+
+    def test_render_report_single_pass_substitution(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            report = root / "report.md"
+            out_html = root / "report.html"
+            report.write_text(
+                VALID_REPORT.replace("Business Flow Report", "Report __PANELS__ Title"),
+                encoding="utf-8",
+            )
+            res = run_script("render_report.py", str(report), "--output", str(out_html))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            html_out = out_html.read_text(encoding="utf-8")
+            self.assertIn("Report __PANELS__ Title", html_out)
+
+    def test_scan_repo_skips_dotdirs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".agents").mkdir()
+            (root / ".agents" / "ignored.py").write_text("app.get('/secret')\n", encoding="utf-8")
+            (root / "app.py").write_text("app.get('/public')\n", encoding="utf-8")
+            res = run_script("scan_repo.py", str(root))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            data = json.loads(res.stdout)
+            self.assertEqual(data["scanned_files"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
