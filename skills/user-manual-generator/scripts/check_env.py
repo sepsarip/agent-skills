@@ -57,25 +57,17 @@ def check_modules() -> Dict[str, Any]:
     return {"modules": results, "missing_packages": missing}
 
 
+from pathlib import Path
+
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
+from _umg.paths import find_chromium_executable  # noqa: E402
+
+
 def _find_cached_or_system_chromium() -> str:
-    cache_roots = [
-        os.path.join(os.getcwd(), ".venv-manual", "ms-playwright"),
-        os.path.expanduser("~/.cache/ms-playwright"),
-    ]
-    for root in cache_roots:
-        if not os.path.isdir(root):
-            continue
-        for dirpath, _, filenames in os.walk(root):
-            for cand_name in ("chrome", "chrome-headless-shell", "chromium"):
-                if cand_name in filenames:
-                    cand = os.path.join(dirpath, cand_name)
-                    if os.access(cand, os.X_OK):
-                        return cand
-    for bin_name in ("chromium", "chromium-browser", "google-chrome", "microsoft-edge"):
-        found = shutil.which(bin_name)
-        if found:
-            return found
-    return ""
+    return find_chromium_executable() or ""
 
 
 def check_playwright_chromium() -> Dict[str, Any]:

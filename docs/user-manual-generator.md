@@ -28,6 +28,7 @@ skills/user-manual-generator/
 │   ├── maintenance-workflow.md       # Task continuation, feature discovery, and renumbering
 │   └── security-policy.md            # Security constraints, path validation, and subprocess safety
 ├── scripts/
+│   ├── _umg/                         # Shared intra-skill helpers (paths, image headers, annotator, facades)
 │   ├── check_env.py                  # Environment readiness and dependency checker
 │   ├── manual_state.py               # State manager, resume tracker, coverage, and renumbering
 │   ├── capture_and_annotate.py       # High-DPI capture, grid overlay, and collision-free annotator

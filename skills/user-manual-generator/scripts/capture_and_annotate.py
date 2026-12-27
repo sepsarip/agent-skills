@@ -38,28 +38,31 @@ from annotate_cairo import (
 if HAVE_CAIRO:
     import cairo
 
+from pathlib import Path
+
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
+from _umg.annotator import DEFAULT_CALLOUT_RGB, load_layout_sidecar  # noqa: E402
+from _umg.paths import (  # noqa: E402
+    find_chromium_executable as _find_chromium_executable,
+    resolve_spec_asset_path as _shared_resolve_spec_asset,
+    validate_workspace_path as _pure_validate_workspace_path,
+)
+
 ALLOWED_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 
 
 def validate_workspace_path(target_path: str, must_exist: bool = False) -> str:
-    """Ensure the target path resides within the current working directory."""
-    cwd = os.path.realpath(os.getcwd())
-    real_target = os.path.realpath(target_path)
-    if not (real_target == cwd or real_target.startswith(cwd + os.sep)):
-        raise ValueError(
-            f"Security Error: Path '{target_path}' escapes the active workspace '{cwd}'."
-        )
-    ext = os.path.splitext(real_target)[1].lower()
-    if ext not in ALLOWED_IMAGE_EXTS and not target_path.endswith(".json"):
-        raise ValueError(
-            f"Validation Error: Unsupported image extension '{ext}'. Allowed: {sorted(ALLOWED_IMAGE_EXTS)}"
-        )
-    if must_exist and not os.path.isfile(real_target):
-        raise FileNotFoundError(f"Input file not found: {real_target}")
-    parent_dir = os.path.dirname(real_target)
-    if parent_dir and not os.path.exists(parent_dir):
-        os.makedirs(parent_dir, exist_ok=True)
-    return real_target
+    """Validate image/json path inside the active workspace (pure validation)."""
+    return _pure_validate_workspace_path(
+        target_path,
+        must_exist=must_exist,
+        require_file=must_exist,
+        allowed_exts=ALLOWED_IMAGE_EXTS,
+        allow_json=True,
+    )
 
 
 def validate_url(url: str) -> str:
@@ -74,55 +77,12 @@ def validate_url(url: str) -> str:
     return url
 
 
-# ---------------------------------------------------------
-# Capture & Layout Mapping
-# ---------------------------------------------------------
-def _find_chromium_executable(playwright_obj: Any) -> Optional[str]:
-    """Locate Playwright or system Chromium binary without triggering network downloads."""
-    try:
-        exec_path = playwright_obj.chromium.executable_path
-        if exec_path and os.path.isfile(exec_path):
-            return exec_path
-    except Exception:
-        pass
-
-    cache_roots = [
-        os.path.join(os.getcwd(), ".venv-manual", "ms-playwright"),
-        os.path.expanduser("~/.cache/ms-playwright"),
-    ]
-    for root in cache_roots:
-        if not os.path.isdir(root):
-            continue
-        for dirpath, _, filenames in os.walk(root):
-            for cand_name in ("chrome", "chrome-headless-shell", "chromium"):
-                if cand_name in filenames:
-                    cand = os.path.join(dirpath, cand_name)
-                    if os.access(cand, os.X_OK):
-                        return cand
-
-    for bin_name in ("chromium", "chromium-browser", "google-chrome", "microsoft-edge"):
-        found = shutil.which(bin_name)
-        if found:
-            return found
-    return None
-
-
 def _resolve_spec_asset(raw_path: str, spec_dir: str, must_exist: bool = False) -> str:
     """Resolve a path from manual_spec.json safely within the workspace."""
     if not raw_path:
         return ""
-    norm = raw_path.replace("\\", "/")
-    if norm.startswith("assets/"):
-        return validate_workspace_path(os.path.join(spec_dir, raw_path), must_exist=must_exist)
-    primary = validate_workspace_path(raw_path, must_exist=False)
-    if os.path.exists(primary):
-        return primary
-    assets_idx = norm.find("assets/")
-    if assets_idx >= 0:
-        cand = validate_workspace_path(os.path.join(spec_dir, norm[assets_idx:]), must_exist=False)
-        if os.path.exists(cand) or not must_exist:
-            return cand
-    return validate_workspace_path(raw_path, must_exist=must_exist)
+    resolved = _shared_resolve_spec_asset(raw_path, spec_dir=spec_dir, must_exist=must_exist)
+    return validate_workspace_path(resolved, must_exist=must_exist)
 
 
 def _capture_single_page(
@@ -670,7 +630,7 @@ def _draw_arrow_with_callout(
     x2: float,
     y2: float,
     label: str = "",
-    color: Tuple[int, int, int] = (230, 30, 40),
+    color: Tuple[int, int, int] = DEFAULT_CALLOUT_RGB,
     width: int = 8,
 ) -> None:
     """Draw a high-contrast arrow with a white border and optional numbered badge at tail."""
@@ -1011,15 +971,7 @@ def _annotate_single_image(args: argparse.Namespace, in_raw: str, out_raw: str) 
             "Install Pillow via pip, or pycairo (e.g. apt install python3-cairo), or place pre-annotated screenshots directly into docs/manual_book/assets/final/."
         )
 
-    layout_file = f"{os.path.splitext(in_path)[0]}.layout.json"
-    layout_data: Optional[Dict[str, Any]] = None
-    if os.path.exists(layout_file):
-        try:
-            with open(layout_file, "r", encoding="utf-8") as f:
-                layout_data = json.load(f)
-        except (OSError, json.JSONDecodeError, ValueError) as err:
-            print(f"[WARNING] Ignoring malformed layout sidecar '{layout_file}': {err}", file=sys.stderr)
-            layout_data = None
+    layout_data = load_layout_sidecar(in_path)
 
     if resolved_engine == "cairo":
         surface = cairo.ImageSurface.create_from_png(in_path)
@@ -1042,6 +994,7 @@ def _annotate_single_image(args: argparse.Namespace, in_raw: str, out_raw: str) 
             cairo_draw_badge_and_arrow(
                 ctx, arr["x1"], arr["y1"], arr["x2"], arr["y2"], arr["label"], scale=scale
             )
+        os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
         surface.write_to_png(out_path)
         _write_arrows_audit(out_path, "cairo", unresolved, final_arrows)
         return
