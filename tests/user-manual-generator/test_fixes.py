@@ -27,13 +27,14 @@ sys.path.insert(0, SCRIPTS_DIR)
 
 from build_manual import _calc_a4_image_dimensions, run_soffice
 from capture_and_annotate import find_optimal_arrow_placement
-from embed_images import embed_images_in_docx
 from annotate_cairo import annotate_image as cairo_annotate_image
 
 
 class TestUserManualGeneratorFixes(unittest.TestCase):
     def setUp(self):
-        self.tmp_dir = tempfile.mkdtemp(prefix=".test_tmp_", dir=os.getcwd())
+        self._orig_cwd = os.getcwd()
+        self.tmp_dir = tempfile.mkdtemp(prefix="umg_test_")
+        os.chdir(self.tmp_dir)
         # Generate a minimal 1x1 PNG for image testing
         self.dummy_png = os.path.join(self.tmp_dir, "test.png")
         png_bytes = base64.b64decode(
@@ -77,6 +78,7 @@ class TestUserManualGeneratorFixes(unittest.TestCase):
             json.dump(self.sample_spec, f, indent=2)
 
     def tearDown(self):
+        os.chdir(self._orig_cwd)
         shutil.rmtree(self.tmp_dir, ignore_errors=True)
 
     # -------------------------------------------------------------
@@ -317,74 +319,6 @@ class TestUserManualGeneratorFixes(unittest.TestCase):
             text=True,
         )
         self.assertEqual(res_strict.returncode, 1, "check_env --strict should return 1 when optional pkgs missing")
-
-    # -------------------------------------------------------------
-    # 6. DOCX Image Auto-Embedding & A4 Constraint (embed_images.py)
-    # -------------------------------------------------------------
-    def test_embed_images_in_docx(self):
-        """Verify embed_images_in_docx converts r:link to r:embed and constrains extent dimensions."""
-        import zipfile
-        dummy_docx = os.path.join(self.tmp_dir, "test_embed.docx")
-
-        doc_xml = (
-            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
-            'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
-            'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">'
-            '<w:body><w:p><w:r>'
-            '<w:drawing><wp:inline>'
-            '<wp:extent cx="10000000" cy="8000000"/>'
-            '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
-            '<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
-            '<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
-            '<pic:blipFill><a:blip r:link="rIdImg1"/></pic:blipFill>'
-            '</pic:pic></a:graphicData></a:graphic>'
-            '</wp:inline></w:drawing>'
-            '</w:r></w:p></w:body></w:document>'
-        )
-        rels_xml = (
-            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            f'<Relationship Id="rIdImg1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
-            f'Target="file://{os.path.abspath(self.dummy_png)}" TargetMode="External"/>'
-            '</Relationships>'
-        )
-        ct_xml = (
-            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-            '<Default Extension="xml" ContentType="application/xml"/>'
-            '</Types>'
-        )
-
-        with zipfile.ZipFile(dummy_docx, "w") as z:
-            z.writestr("word/document.xml", doc_xml)
-            z.writestr("word/_rels/document.xml.rels", rels_xml)
-            z.writestr("[Content_Types].xml", ct_xml)
-
-        ok = embed_images_in_docx(dummy_docx, max_w_inches=5.8)
-        self.assertTrue(ok, "embed_images_in_docx failed on test docx")
-
-        # Inspect modified docx
-        with zipfile.ZipFile(dummy_docx, "r") as z:
-            mod_doc = z.read("word/document.xml").decode("utf-8")
-            mod_rels = z.read("word/_rels/document.xml.rels").decode("utf-8")
-            namelist = z.namelist()
-
-            # 1. r:link converted to r:embed
-            self.assertIn('r:embed="rIdImg1"', mod_doc)
-            self.assertNotIn('r:link="rIdImg1"', mod_doc)
-
-            # 2. Relationship updated to internal media
-            self.assertIn('Target="media/image_1.png"', mod_rels)
-            self.assertNotIn('TargetMode="External"', mod_rels)
-
-            # 3. File copied into word/media/
-            self.assertIn("word/media/image_1.png", namelist)
-
-            # 4. Dimensions constrained: max cx = 5.8 * 914400 = 5303520
-            self.assertIn('cx="5303520"', mod_doc)
-            self.assertIn('cy="4242816"', mod_doc)
 
     # -------------------------------------------------------------
     # 7. PyCairo Engine Direct Annotation (annotate_cairo.py)
@@ -908,56 +842,6 @@ class TestUserManualGeneratorFixes(unittest.TestCase):
             self.assertEqual(pg_mar.attrib.get(_w(side)), "1440")
         self.assertEqual(pg_mar.attrib.get(_w("header")), "720")
         self.assertEqual(pg_mar.attrib.get(_w("footer")), "720")
-
-    def test_embed_images_constrains_height_and_width(self):
-        """Verify embed_images_in_docx constrains both width (<= 5.8in) and height (<= 5.2in)."""
-        # Create a mock docx containing an oversized image (both wide and tall)
-        import zipfile
-        mock_docx = os.path.join(self.tmp_dir, "oversized.docx")
-        doc_xml = (
-            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
-            'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
-            'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">'
-            '<w:body>'
-            '<w:p><w:r><w:drawing>'
-            '<wp:inline><wp:extent cx="10000000" cy="12000000"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
-            '<a:graphicData><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
-            '<pic:blipFill><a:blip r:link="rIdImg1"/></pic:blipFill>'
-            '</pic:pic></a:graphicData></a:graphic></wp:inline>'
-            '</w:drawing></w:r></w:p>'
-            '</w:body></w:document>'
-        )
-        rels_xml = (
-            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            f'<Relationship Id="rIdImg1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="file://{self.dummy_png}" TargetMode="External"/>'
-            '</Relationships>'
-        )
-        types_xml = (
-            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-            '<Default Extension="xml" ContentType="application/xml"/>'
-            '</Types>'
-        )
-        with zipfile.ZipFile(mock_docx, "w") as z:
-            z.writestr("word/document.xml", doc_xml)
-            z.writestr("word/_rels/document.xml.rels", rels_xml)
-            z.writestr("[Content_Types].xml", types_xml)
-
-        res = embed_images_in_docx(mock_docx, max_w_inches=5.8, max_h_inches=5.2)
-        self.assertTrue(res)
-
-        with zipfile.ZipFile(mock_docx, "r") as z:
-            updated_xml = z.read("word/document.xml").decode("utf-8")
-
-        # Extract cx and cy
-        import re
-        m = re.search(r'<wp:extent cx="(\d+)" cy="(\d+)"', updated_xml)
-        self.assertIsNotNone(m)
-        cx, cy = int(m.group(1)), int(m.group(2))
-        self.assertLessEqual(cx, int(5.8 * 914400))
-        self.assertLessEqual(cy, int(5.2 * 914400))
 
     # -------------------------------------------------------------
     # Regression Tests for Audit Fixes
@@ -1943,6 +1827,60 @@ class TestUserManualGeneratorFixes(unittest.TestCase):
         self.assertTrue(info["ready_core"])
         report = check_env.format_text_report(info)
         self.assertIn("WARNING - NOT FOUND", report)
+
+    def test_corrupt_arrows_json_blocks_mark_verified(self):
+        """Verify corrupt .arrows.json sidecar rejects mark --verified instead of bypassing gate."""
+        audit_p = f"{os.path.splitext(self.dummy_png)[0]}.arrows.json"
+        with open(audit_p, "w", encoding="utf-8") as f:
+            f.write("{corrupt json")
+        prog_p = os.path.join(self.tmp_dir, "manual_progress.json")
+        res = subprocess.run(
+            [
+                sys.executable,
+                os.path.join(SCRIPTS_DIR, "manual_state.py"),
+                "mark",
+                "--progress",
+                prog_p,
+                "--spec",
+                self.spec_file,
+                "--figure",
+                "1.1",
+                "--verified",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("corrupt", res.stderr.lower())
+
+    def test_missing_logo_path_emits_warning(self):
+        """Verify explicit missing logo_path logs [WARNING] to stderr instead of failing silently."""
+        spec = json.loads(json.dumps(self.sample_spec))
+        spec["logo_path"] = "does_not_exist_logo.png"
+        spec_p = os.path.join(self.tmp_dir, "logo_spec.json")
+        with open(spec_p, "w", encoding="utf-8") as f:
+            json.dump(spec, f)
+        res = subprocess.run(
+            [
+                sys.executable,
+                os.path.join(SCRIPTS_DIR, "build_manual.py"),
+                "--spec",
+                spec_p,
+                "--out-dir",
+                self.tmp_dir,
+                "--basename",
+                "LogoWarn",
+                "--format",
+                "all",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("[WARNING]", res.stderr)
+        self.assertIn("logo_path", res.stderr)
 
 
 if __name__ == "__main__":

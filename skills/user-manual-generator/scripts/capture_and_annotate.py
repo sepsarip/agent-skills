@@ -1017,7 +1017,8 @@ def _annotate_single_image(args: argparse.Namespace, in_raw: str, out_raw: str) 
         try:
             with open(layout_file, "r", encoding="utf-8") as f:
                 layout_data = json.load(f)
-        except Exception:
+        except (OSError, json.JSONDecodeError, ValueError) as err:
+            print(f"[WARNING] Ignoring malformed layout sidecar '{layout_file}': {err}", file=sys.stderr)
             layout_data = None
 
     if resolved_engine == "cairo":

@@ -99,8 +99,8 @@ def cmd_status(args: argparse.Namespace) -> None:
     if os.path.exists(progress_path):
         try:
             progress = load_json(progress_path)
-        except Exception:
-            progress = {}
+        except (OSError, json.JSONDecodeError, ValueError) as err:
+            raise ValueError(f"Corrupt progress file '{progress_path}': {err}") from err
 
     chapters = spec.get("chapters", [])
     total_figures = 0
@@ -276,8 +276,8 @@ def _resolve_spec_for_mark(args: argparse.Namespace, progress_dir: str) -> Tuple
     if os.path.isfile(spec_cand):
         try:
             return load_json(spec_cand), os.path.dirname(spec_cand)
-        except Exception:
-            return {}, os.path.dirname(spec_cand)
+        except (OSError, json.JSONDecodeError, ValueError) as err:
+            raise ValueError(f"Corrupt manual spec '{spec_cand}': {err}") from err
     return None, progress_dir
 
 
@@ -299,8 +299,8 @@ def cmd_mark(args: argparse.Namespace) -> None:
     if os.path.exists(progress_path):
         try:
             data = load_json(progress_path)
-        except Exception:
-            data = {}
+        except (OSError, json.JSONDecodeError, ValueError) as err:
+            raise ValueError(f"Corrupt progress file '{progress_path}': {err}") from err
 
     data.setdefault("schema", 1)
     data.setdefault("figures", {})
@@ -344,8 +344,10 @@ def cmd_mark(args: argparse.Namespace) -> None:
             if os.path.isfile(arrows_audit):
                 try:
                     audit_data = load_json(arrows_audit)
-                except Exception:
-                    audit_data = {}
+                except (OSError, json.JSONDecodeError, ValueError) as err:
+                    raise ValueError(
+                        f"Cannot mark figure {fig_id} as verified: corrupt audit file '{arrows_audit}': {err}"
+                    ) from err
                 unresolved = int(audit_data.get("unresolved_collisions", 0) or 0)
                 if unresolved > 0:
                     raise ValueError(

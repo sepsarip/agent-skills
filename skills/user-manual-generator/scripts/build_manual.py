@@ -223,7 +223,8 @@ def build_markdown(
             rel_logo = os.path.relpath(real_logo, start=out_dir)
             lines.append(f'<div align="center" style="margin-top: 40px; margin-bottom: 24px;"><img src="{rel_logo}" alt="Logo" style="max-height: 90px; max-width: 250px;" /></div>\n')
             has_logo = True
-        except Exception:
+        except (OSError, ValueError) as err:
+            print(f"[WARNING] Failed to load logo_path '{logo_path}': {err}", file=sys.stderr)
             has_logo = False
     if not has_logo:
         lines.append(
@@ -425,8 +426,8 @@ def _read_image_pixel_size(img_path: str) -> Tuple[int, int]:
                     if seg_len < 2:
                         break
                     f.seek(seg_len - 2, os.SEEK_CUR)
-    except Exception:
-        pass
+    except (OSError, struct.error, ValueError) as err:
+        print(f"[WARNING] Could not read image dimensions from '{img_path}': {err}; falling back to 1600x900.", file=sys.stderr)
 
     return 1600, 900
 
@@ -469,7 +470,7 @@ def run_soffice(args: List[str], timeout: int = 60) -> subprocess.CompletedProce
     if not soffice_bin:
         raise FileNotFoundError("LibreOffice ('soffice') executable not found.")
 
-    profile_dir = tempfile.mkdtemp(prefix="lo_prof_", dir="/tmp")
+    profile_dir = tempfile.mkdtemp(prefix="lo_prof_")
     cmd = [
         soffice_bin,
         f"-env:UserInstallation=file://{profile_dir}",
@@ -1051,7 +1052,8 @@ def build_docx_stdlib_oxml(
                 p_logo, r_id_logo, next_img_idx, lw, lh, "Logo", with_border=False
             )
             has_logo = True
-        except Exception:
+        except (OSError, ValueError) as err:
+            print(f"[WARNING] Failed to load logo_path '{logo_path}': {err}", file=sys.stderr)
             has_logo = False
 
     if not has_logo:
@@ -1520,7 +1522,7 @@ def build_docx_stdlib_oxml(
     ]
     for r_id, rel_media, _ in media_entries:
         rels_items.append(
-            f'<Relationship Id="{r_id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="{rel_media}"/>'
+            f'<Relationship Id="{r_id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="{xml_escape(rel_media)}"/>'
         )
     doc_rels_xml = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'

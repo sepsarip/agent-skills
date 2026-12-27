@@ -32,7 +32,6 @@ skills/user-manual-generator/
 │   ├── manual_state.py               # State manager, resume tracker, coverage, and renumbering
 │   ├── capture_and_annotate.py       # High-DPI capture, grid overlay, and collision-free annotator
 │   ├── annotate_cairo.py             # Direct PyCairo vector arrow, badge, and dashed box engine
-│   ├── embed_images.py               # OpenXML media embedder and A4 image dimension constrainer
 │   └── build_manual.py               # Two-pass Markdown, OpenXML Word, and official PDF compiler
 ```
 
