@@ -12,21 +12,20 @@ import os
 import re
 import shlex
 import sys
-import uuid
+import sys
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
 
-def validate_workspace_path(target_path: str, must_exist: bool = False) -> str:
-    """Verify that target_path stays within the active workspace directory."""
-    cwd = os.path.realpath(os.getcwd())
-    real_target = os.path.realpath(target_path)
-    if not (real_target == cwd or real_target.startswith(cwd + os.sep)):
-        raise ValueError(
-            f"Security Error: Path '{target_path}' escapes the active workspace '{cwd}'."
-        )
-    if must_exist and not os.path.exists(real_target):
-        raise FileNotFoundError(f"File not found: {real_target}")
-    return real_target
+from _umg.paths import (  # noqa: E402, F401
+    load_json_strict as load_json,
+    resolve_spec_asset_path as _resolve_spec_asset_path,
+    save_json_atomic,
+    validate_workspace_path,
+)
 
 
 def resolve_spec_asset_path(
@@ -37,48 +36,7 @@ def resolve_spec_asset_path(
     """Resolve an asset path from manual_spec.json with portable fallback to spec_dir/out_dir."""
     if not raw_path:
         return ""
-    primary = validate_workspace_path(raw_path, must_exist=False)
-    if os.path.exists(primary):
-        return primary
-
-    norm = raw_path.replace("\\", "/")
-    assets_idx = norm.find("assets/")
-    suffix = norm[assets_idx:] if assets_idx >= 0 else None
-
-    for base_dir in (spec_dir, out_dir):
-        if not base_dir:
-            continue
-        for rel_cand in (raw_path, suffix):
-            if not rel_cand:
-                continue
-            try:
-                cand = validate_workspace_path(os.path.join(base_dir, rel_cand), must_exist=False)
-                if os.path.exists(cand):
-                    return cand
-            except Exception:
-                continue
-
-    if norm.startswith("assets/") and (spec_dir or out_dir):
-        return validate_workspace_path(
-            os.path.join(spec_dir or out_dir or ".", raw_path), must_exist=False
-        )
-    return primary
-
-
-def load_json(path: str) -> Dict[str, Any]:
-    with open(path, "r", encoding="utf-8") as f:
-        return json.load(f)
-
-
-def save_json_atomic(path: str, data: Any) -> None:
-    parent = os.path.dirname(path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    temp_path = f"{path}.tmp.{uuid.uuid4().hex}"
-    with open(temp_path, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
-        f.write("\n")
-    os.replace(temp_path, path)
+    return _resolve_spec_asset_path(raw_path, spec_dir=spec_dir, out_dir=out_dir, must_exist=False)
 
 
 # ---------------------------------------------------------

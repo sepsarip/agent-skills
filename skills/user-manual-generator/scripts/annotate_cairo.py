@@ -13,6 +13,15 @@ import os
 import sys
 from typing import Any, Dict, List, Optional, Tuple
 
+from pathlib import Path
+
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
+from _umg.annotator import DEFAULT_CALLOUT_CAIRO, extract_layout_obstacles, load_layout_sidecar  # noqa: E402
+from _umg.paths import validate_workspace_path as _pure_validate_workspace_path  # noqa: E402
+
 try:
     import cairo
     HAVE_CAIRO = True
@@ -21,19 +30,8 @@ except ImportError:
 
 
 def validate_workspace_path(target_path: str, must_exist: bool = False) -> str:
-    """Ensure the target path resides within the current working directory."""
-    cwd = os.path.realpath(os.getcwd())
-    real_target = os.path.realpath(target_path)
-    if not (real_target == cwd or real_target.startswith(cwd + os.sep)):
-        raise ValueError(
-            f"Security Error: Path '{target_path}' escapes the active workspace '{cwd}'."
-        )
-    if must_exist and not os.path.isfile(real_target):
-        raise FileNotFoundError(f"Input file not found: {real_target}")
-    parent_dir = os.path.dirname(real_target)
-    if parent_dir and not os.path.exists(parent_dir):
-        os.makedirs(parent_dir, exist_ok=True)
-    return real_target
+    """Ensure the target path resides within the current working directory (pure)."""
+    return _pure_validate_workspace_path(target_path, must_exist=must_exist, require_file=must_exist)
 
 
 def detect_cairo_surface_obstacles(
@@ -358,7 +356,8 @@ def annotate_image(
         width = surface.get_width()
         height = surface.get_height()
         scale = compute_annotation_scale(width, height)
-        obstacles = detect_cairo_surface_obstacles(surface)
+        layout_data = load_layout_sidecar(valid_raw)
+        obstacles = extract_layout_obstacles(layout_data) or detect_cairo_surface_obstacles(surface)
         ctx = cairo.Context(surface)
 
         badge_r = 18.0 * scale

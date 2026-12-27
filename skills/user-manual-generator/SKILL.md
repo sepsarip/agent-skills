@@ -22,7 +22,7 @@ Create clear, high-resolution end-user manual books in Markdown (`.md`), Microso
 
 ## Step 0: Sandbox & Environment Verification
 
-Always check environment readiness using `scripts/check_env.py` before running workflows:
+Always check environment readiness using `scripts/check_env.py` before running workflows (resolve `SKILL_DIR` once to the folder containing this `SKILL.md` so commands work from any target project root):
 
 ```bash
 python3 scripts/check_env.py
