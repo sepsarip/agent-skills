@@ -94,4 +94,3 @@ Deliver both files, then write a short handover (no more than about ten lines):
 - `scripts/render_dfd.py` - Markdown → interactive HTML, gated on validation.
 - `references/` - topology/naming standards, security standards, generated rule catalogue, and `worked-example.md` (5 processes, 3 stores, 15 flows, validates with zero findings; read when you want to see a finished specification).
 - `assets/` - `dfd-template.md`, `dfd-template.html`.
-- Maintainers: run `python3 -m unittest discover -s tests/dataflow-generator -v` from the repository root.

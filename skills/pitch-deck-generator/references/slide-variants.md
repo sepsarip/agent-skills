@@ -1,8 +1,7 @@
 # Slide variants and special cases
 
-Use these when the plain template does not fit. Blocks preceded by a `variant:` comment are validated by
-`tests/run_tests.py`: each one replaces the named slide(s) in `assets/example-deck.en.md` and must pass the
-`standard` profile, so they are safe to copy.
+Use these when the plain template does not fit. Each `variant:` block replaces the named slide(s) in
+`assets/example-deck.en.md` and conforms to the `standard` profile, so they are safe to copy.
 
 ## 1. Pre-revenue traction
 

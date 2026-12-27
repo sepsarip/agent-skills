@@ -25,6 +25,7 @@ import argparse
 import base64
 import hashlib
 import html
+import os
 import re
 import sys
 from pathlib import Path
@@ -103,7 +104,10 @@ def load_image(src: str, deck_dir: Optional[Path]) -> Optional[str]:
         return None          # remote or odd schemes are blocked by the CSP anyway
     if deck_dir is None:
         return None
-    path = (deck_dir / src).resolve()
+    base = deck_dir.resolve()
+    path = (base / src).resolve()
+    if os.path.commonpath([str(base), str(path)]) != str(base):
+        return None
     mime = IMAGE_TYPES.get(path.suffix.lower())
     if not mime or not path.is_file() or path.stat().st_size > MAX_IMAGE_BYTES:
         return None

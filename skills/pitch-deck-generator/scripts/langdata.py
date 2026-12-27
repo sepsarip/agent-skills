@@ -181,8 +181,6 @@ EXEMPT_LABELS = r"(?:contact|e-?mail|website|web|stage|round|kontak|situs|surel|
 # Row-label detectors for the financial table
 FIN_ROW_ARR = r"(?:\barr\b|\bmrr\b|annual\s+recurring|revenue|pendapatan)"
 FIN_ROW_CUSTOMERS = r"(?:customer|client|account|pelanggan|klien|pengguna|user|distributor|merchant)"
-FIN_ROW_MARGIN = r"(?:gross\s+margin|margin\s+kotor|\bgm\b)"
-FIN_ROW_BURN = r"(?:burn)"
 
 TRACTION_MOM = [
     r"(\d+(?:[.,]\d+)?)\s*%\s*(?:mom\b|m/m\b|month[- ]over[- ]month|per\s+month|monthly|per\s+bulan|bulanan)",

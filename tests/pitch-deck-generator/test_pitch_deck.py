@@ -564,7 +564,7 @@ class TestBrowser(unittest.TestCase):
 
     def run_check(self, html: Path, *flags: str):
         env = dict(os.environ, NODE_PATH=_playwright_dir())
-        p = subprocess.run(["node", str(ROOT / "tests" / "browser_check.js"), str(html), "12", *flags],
+        p = subprocess.run(["node", str(TEST_DIR / "browser_check.js"), str(html), "12", *flags],
                            capture_output=True, text=True, env=env, timeout=120)
         return p.returncode, p.stdout + p.stderr
 
@@ -624,6 +624,33 @@ class TestDocsStayInSync(unittest.TestCase):
         for ref in re.findall(r"`(references/[\w.-]+\.md)`", text) + re.findall(r"`(assets/[\w.-]+)`", text):
             self.assertTrue((ROOT / ref).is_file(), f"SKILL.md mentions missing file {ref}")
         self.assertLess(len(text.splitlines()), 500)
+
+    def test_load_image_rejects_traversal(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d) / "deck"
+            base.mkdir()
+            secret = Path(d) / "outside.png"
+            secret.write_bytes(b"\x89PNG\r\n\x1a\n")
+            inside = base / "logo.png"
+            inside.write_bytes(b"\x89PNG\r\n\x1a\n")
+            self.assertIsNone(rd.load_image("../outside.png", base))
+            self.assertTrue((rd.load_image("logo.png", base) or "").startswith("data:image/png;base64,"))
+
+    def test_read_docx_decodes_numeric_entities_and_tabs(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "brief.docx"
+            xml = (
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>Cost</w:t><w:tab/><w:t>&#8217;2026&#x2014;plan</w:t></w:r></w:p></w:body>'
+                '</w:document>'
+            )
+            with zipfile.ZipFile(p, "w") as z:
+                z.writestr("word/document.xml", xml)
+            text = sc.read_docx(p)
+            self.assertIsNotNone(text)
+            self.assertIn("Cost\t\u20192026\u2014plan", text)
 
 
 if __name__ == "__main__":

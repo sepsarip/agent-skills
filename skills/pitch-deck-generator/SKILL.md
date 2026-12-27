@@ -155,4 +155,3 @@ Every claim that contains a number carries exactly the tag that is true. Legacy 
 - `assets/`: `deck-template.md`, `deck-template.html`, `profiles.json`, two fully filled example decks.
 - `references/`: `vc-benchmarks.md`, `provenance.md`, `interview.md`, `slide-variants.md`, `export.md`,
   `validator-codes.md`, `changelog.md`.
-- Tests: `python3 tests/pitch-deck-generator/run_tests.py` from repo root (also runs a real-browser check when Playwright is installed).
