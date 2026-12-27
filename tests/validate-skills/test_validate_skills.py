@@ -104,6 +104,25 @@ class TestValidateSkills(unittest.TestCase):
             vs.validate_skill_file(root / "skills" / "demo-skill", errors)
             self.assertTrue(any("scripts/missing.py" in e for e in errors), errors)
 
+    def test_issue_template_missing_skill_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            _create_min_repo(root)
+            tdir = root / ".github" / "ISSUE_TEMPLATE"
+            tdir.mkdir(parents=True)
+            (tdir / "bug_report.yml").write_text(
+                "options:\n  - demo-skill\n  - Other\n", encoding="utf-8"
+            )
+            (tdir / "feature_request.yml").write_text(
+                "options:\n  - demo-skill\n  - Other\n", encoding="utf-8"
+            )
+            self.assertEqual(vs.validate_repo(root, strict=True), 0)
+
+            (tdir / "feature_request.yml").write_text(
+                "options:\n  - Other\n", encoding="utf-8"
+            )
+            self.assertEqual(vs.validate_repo(root, strict=True), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

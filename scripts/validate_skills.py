@@ -276,6 +276,24 @@ def _parse_readme_rows(readme_text: str) -> Dict[str, Tuple[str, str]]:
     return rows
 
 
+def _check_issue_templates(
+    root: Path, skill_names: List[str], errors: List[str]
+) -> None:
+    """Verify issue form dropdowns include every published skill when templates exist."""
+    template_dir = root / ".github" / "ISSUE_TEMPLATE"
+    for filename in ("bug_report.yml", "feature_request.yml"):
+        tmpl_path = template_dir / filename
+        if not tmpl_path.is_file():
+            continue
+        lines = tmpl_path.read_text(encoding="utf-8").splitlines()
+        for name in skill_names:
+            pat = re.compile(rf"^\s*-\s*['\"]?{re.escape(name)}['\"]?\s*$")
+            if not any(pat.match(line) for line in lines):
+                errors.append(
+                    f".github/ISSUE_TEMPLATE/{filename}: missing skill '{name}' in dropdown options"
+                )
+
+
 def validate_repo(root: Path, strict: bool = False) -> int:
     """Validate all skills, packaging hygiene, and README/docs/tests synchronization."""
     errors: List[str] = []
@@ -328,6 +346,8 @@ def validate_repo(root: Path, strict: bool = False) -> int:
             test_dir = root / "tests" / name
             if not test_dir.is_dir() or not any(test_dir.iterdir()):
                 errors.append(f"tests/{name}: missing root test directory for skill '{name}'")
+
+    _check_issue_templates(root, [p.name for p in skill_dirs], errors)
 
     for warn in warnings:
         print(f"[WARN] {warn}", file=sys.stderr)

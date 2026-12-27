@@ -33,7 +33,10 @@ A collection of modular skills for AI coding agents.
 
 ```text
 agent-skills/
-├── .github/workflows/ci.yml   # Frontmatter validation & test CI
+├── .github/
+│   ├── ISSUE_TEMPLATE/        # Structured Bug Report & Feature Request forms
+│   ├── PULL_REQUEST_TEMPLATE.md
+│   └── workflows/ci.yml       # Frontmatter validation & test CI
 ├── LICENSE
 ├── README.md
 ├── docs/                      # Per-skill human-facing guides (<skill>.md)
@@ -159,10 +162,10 @@ Step-by-step execution phases:
 
 Contributions are welcome! If you'd like to add a new skill or improve existing ones:
 
-1. Fork the repository.
-2. Create your feature branch (`git checkout -b skill/my-new-skill`).
-3. Follow the `SKILL.md` specification and test with your agent.
-4. Submit a Pull Request.
+1. Open an issue using the **Bug Report** or **Feature Request** form.
+2. Create a focused branch (e.g., `feat/my-new-skill` or `fix/license-audit-parser`).
+3. Follow the `SKILL.md` specification (`< 500` lines, `metadata.version`), add tests under `tests/<skill-name>/`, sync `docs/<skill-name>.md` and `README.md`, and run `python3 scripts/validate_skills.py --strict`.
+4. Open a Pull Request using [Conventional Commits](https://www.conventionalcommits.org/) for commit messages and the PR title, linking the issue with `Closes #<id>`.
 
 ---
 

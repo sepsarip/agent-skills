@@ -1,0 +1,13 @@
+# Configures the "New Issue" chooser page on GitHub
+# Docs: https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/configuring-issue-templates-for-your-repository
+
+blank_issues_enabled: false
+
+# Optional: uncomment below once GitHub Discussions or SECURITY.md are enabled
+# contact_links:
+#   - name: General Q&A & Discussions
+#     url: https://github.com/sepsarip/agent-skills/discussions
+#     about: Use GitHub Discussions for questions, early ideas, or open-ended discussions.
+#   - name: Security Vulnerability Report
+#     url: https://github.com/sepsarip/agent-skills/security/policy
+#     about: Please do not report security vulnerabilities through public issues.

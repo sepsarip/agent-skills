@@ -1,0 +1,127 @@
+name: Bug Report
+description: Report a bug in an agent skill, bundled helper script, or repository validator
+title: "[Bug]: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this issue! Please include the target skill, reproducible steps or prompt, and environment details so maintainers can investigate quickly.
+
+  - type: dropdown
+    id: skill
+    attributes:
+      label: Skill / Component
+      description: Which skill or repository component is affected?
+      options:
+        - code-to-business-flow
+        - dataflow-generator
+        - license-audit
+        - meeting-to-action-plan
+        - pitch-deck-generator
+        - record-web-demo
+        - urs-generator
+        - user-manual-generator
+        - "Repository Validator / CI (scripts/validate_skills.py, .github/workflows)"
+        - "Multiple Skills / Other"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the Bug
+      description: A clear and concise description of what went wrong.
+      placeholder: "Example: scan_licenses.py ignores optional dependencies listed in pyproject.toml."
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps or Prompt to Reproduce
+      description: Exact CLI command, input fixture, or user prompt that triggers the bug.
+      placeholder: |
+        1. Run or prompt '...'
+        2. Using input/fixture '...'
+        3. Observe the failure at step '...'
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual Behavior
+      description: What actually happened?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity / Impact
+      description: How severely does this issue impact the skill or repository?
+      options:
+        - "Critical (Data loss / secret exposure / complete blocker)"
+        - "High (Core skill workflow or script broken, no workaround)"
+        - "Medium (Feature degraded, workaround available)"
+        - "Low (Minor formatting, wording, or doc mismatch)"
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Skill Version / Commit SHA
+      description: The `metadata.version` from `SKILL.md` or git commit hash where the issue occurred.
+      placeholder: "0.2.0 / f17b38b"
+    validations:
+      required: false
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Agent runtime and system details where the bug occurred.
+      value: |
+        - Agent / Host: [e.g., Claude Code / Cursor / Codex / Antigravity / CLI]
+        - OS: [e.g., Ubuntu 24.04 / macOS 15.2 / Windows 11]
+        - Runtime Versions: [e.g., Python 3.12 / Node.js 22]
+        - Optional Tools: [e.g., ffmpeg / LibreOffice soffice / Playwright / Marp CLI / pdftotext]
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs / Error Output
+      description: Paste any relevant stack traces, validator output, or stderr logs.
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots / Screen Recording
+      description: Drag and drop screenshots, GIFs, or output previews if applicable.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Pre-submission Checklist
+      options:
+        - label: "I have searched existing issues to confirm this is not a duplicate."
+          required: true
+        - label: "I have removed sensitive information (tokens, passwords, keys, PII) from all logs and screenshots."
+          required: true

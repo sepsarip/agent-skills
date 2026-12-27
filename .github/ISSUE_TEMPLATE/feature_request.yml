@@ -1,0 +1,87 @@
+name: Feature Request
+description: Propose a new agent skill or suggest an enhancement to an existing skill
+title: "[Feature Request]: "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea for a new skill or an improvement to an existing one? Start with the **problem and agent workflow** so maintainers can align on scope and progressive disclosure design.
+
+  - type: dropdown
+    id: target
+    attributes:
+      label: Target Skill / Scope
+      description: Is this a new skill proposal or an enhancement to an existing component?
+      options:
+        - "New Skill Proposal"
+        - code-to-business-flow
+        - dataflow-generator
+        - license-audit
+        - meeting-to-action-plan
+        - pitch-deck-generator
+        - record-web-demo
+        - urs-generator
+        - user-manual-generator
+        - "Repository Validator / CI / Docs"
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement (User Story)
+      description: Describe the pain point, affected user/agent workflow, and why existing skills do not cover it.
+      placeholder: "As a [role], I struggle to [do X] because [reason], which results in [impact]."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution / Skill Workflow
+      description: Outline trigger phrases, expected inputs, deterministic `scripts/` vs. `SKILL.md` steps, and target deliverables.
+      placeholder: "Add a script or workflow step that accepts [input] and produces [output]."
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Acceptance Criteria (Definition of Done)
+      description: Measurable conditions for completion, aligned with repository standards.
+      placeholder: |
+        - [ ] `SKILL.md` stays under 500 lines with valid `metadata.version`
+        - [ ] Helper scripts use Python 3.8+ stdlib offline-first (or document clean fallbacks)
+        - [ ] Automated tests added under `tests/<skill-name>/`
+        - [ ] `docs/<skill-name>.md` and `README.md` are in sync and `validate_skills.py --strict` passes
+    validations:
+      required: false
+
+  - type: textarea
+    id: out_of_scope
+    attributes:
+      label: Alternatives Considered / Out of Scope
+      description: Alternatives considered or items intentionally deferred from this iteration.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority / Urgency
+      description: How urgent is this proposal?
+      options:
+        - "High (Blocks a real workflow or upcoming release)"
+        - "Medium (Significantly improves reliability or usability)"
+        - "Low (Nice to have / future improvement)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context / Sample Prompts
+      description: Add sample user prompts, reference specs, or links to related issues/PRs.
+    validations:
+      required: false
