@@ -20,11 +20,14 @@ Options:
 
 Exit codes: 0 ok, 2 bad arguments or unreadable input.
 """
+from __future__ import annotations
+
 import argparse
 import html
 import os
 import re
 import sys
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 MERMAID_URL = "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"
 LEGEND = {
@@ -33,15 +36,15 @@ LEGEND = {
     "id": {"label": "Cara membaca tag", "tabs": "Bagian laporan", "fallback": "Diagram tidak dapat dimuat (perlu internet). Sumber diagram:",
            "FACT": "Terbukti di kode", "INFERRED": "Disimpulkan, tidak ditegakkan di kode yang dibaca", "UNKNOWN": "Perlu konfirmasi"},
 }
-REF = re.compile(r"^[^\s:]+\.[A-Za-z0-9]+:\d+(?:-\d+)?$")
+REF = re.compile(r"^(?!https?://)(?:[^\s:]+):(\d+)(?:-(\d+))?$")
 ITEM = re.compile(r"^(\s*)([-*]|\d+\.)\s+(.*)$")
 
 
-def esc(s):
+def esc(s: str) -> str:
     return html.escape(s, quote=True)
 
 
-def inline(text):
+def inline(text: str) -> str:
     text = esc(text)
     codes = []
 
@@ -234,7 +237,7 @@ def render_panel(p, idx, labels, seen):
     return f'<div class="{cls}" role="tabpanel" id="{p["id"]}" aria-labelledby="{p["id"]}-btn"><div class="content">{"".join(parts)}</div>{toc_html}</div>'
 
 
-def main(argv=None):
+def main(argv: Optional[Sequence[str]] = None) -> int:
     ap = argparse.ArgumentParser(description="Render a business-flow report to HTML.", epilog=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("report")
     ap.add_argument("--output", required=True)
@@ -269,15 +272,21 @@ def main(argv=None):
     legend_html = "".join(f'<li><span class="badge {k.lower()}">{k}</span>{esc(labels[k])}</li>' for k in ("FACT", "INFERRED", "UNKNOWN"))
     intro_html = f'<div class="lede">{"".join(render_block(b, labels["fallback"]) for b in intro)}</div>' if intro else ""
 
-    out = tpl
-    for key, val in {
+    replacements: Dict[str, str] = {
         "__LANG__": args.lang, "__TITLE__": esc(title), "__INTRO__": intro_html, "__LEGEND_LABEL__": esc(labels["label"]),
         "__LEGEND__": legend_html, "__TABS_LABEL__": esc(labels["tabs"]), "__TABS__": tabs_html, "__PANELS__": panel_html,
         "__MERMAID_URL__": esc(args.mermaid_url),
-    }.items():
-        out = out.replace(key, val)
-    with open(args.output, "w", encoding="utf-8") as fh:
-        fh.write(out)
+    }
+    token_re = re.compile("|".join(re.escape(k) for k in replacements))
+    out = token_re.sub(lambda m: replacements[m.group(0)], tpl)
+    out_dir = os.path.dirname(os.path.abspath(args.output))
+    try:
+        os.makedirs(out_dir, exist_ok=True)
+        with open(args.output, "w", encoding="utf-8") as fh:
+            fh.write(out)
+    except OSError as e:
+        print(f"Error: cannot write output HTML: {e}", file=sys.stderr)
+        return 2
     print(f"Wrote {args.output}: {len(panels)} tabs, {len(re.findall(r'class=.mermaid.', out))} diagrams.", file=sys.stderr)
     return 0
 
