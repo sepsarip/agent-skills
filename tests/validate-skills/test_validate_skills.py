@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Unit tests for scripts/validate_skills.py."""
+
+from __future__ import annotations
+
+import importlib.util
+import tempfile
+import unittest
+from pathlib import Path
+from typing import List
+
+SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "validate_skills.py"
+spec = importlib.util.spec_from_file_location("validate_skills", SCRIPT)
+vs = importlib.util.module_from_spec(spec)
+assert spec and spec.loader
+spec.loader.exec_module(vs)
+
+
+def _create_min_repo(
+    root: Path,
+    name: str = "demo-skill",
+    version: str = "0.1.0",
+    readme_version: str = "0.1.0",
+    description: str = "Short focused description for demo skill triggering.",
+    compatibility: str = "Python 3.8+ stdlib.",
+    body: str = "Run `scripts/run.py`.\n",
+) -> Path:
+    sdir = root / "skills" / name
+    (sdir / "scripts").mkdir(parents=True)
+    (sdir / "scripts" / "run.py").write_text("print('ok')\n", encoding="utf-8")
+    (sdir / "SKILL.md").write_text(
+        f"---\n"
+        f"name: {name}\n"
+        f"description: {description}\n"
+        f"license: MIT\n"
+        f"compatibility: {compatibility}\n"
+        f"metadata:\n"
+        f'  version: "{version}"\n'
+        f"---\n\n# Demo\n\n{body}",
+        encoding="utf-8",
+    )
+    (root / "docs").mkdir(parents=True, exist_ok=True)
+    (root / "docs" / f"{name}.md").write_text("# Demo Guide\n", encoding="utf-8")
+    (root / "tests" / name).mkdir(parents=True, exist_ok=True)
+    (root / "tests" / name / "test_demo.py").write_text("", encoding="utf-8")
+    (root / "README.md").write_text(
+        f"| [`{name}`](skills/{name}/SKILL.md) | `{readme_version}` | Py | Desc | [Guide](docs/{name}.md) |\n"
+        f"npx skills add sepsarip/agent-skills --skill {name}\n",
+        encoding="utf-8",
+    )
+    return sdir
+
+
+class TestValidateSkills(unittest.TestCase):
+    def test_strip_yaml_scalar_escaped_quotes(self) -> None:
+        self.assertEqual(vs.strip_yaml_scalar('"foo \\"bar\\" baz"'), 'foo "bar" baz')
+        self.assertEqual(vs.strip_yaml_scalar("'it''s ok'"), "it's ok")
+
+    def test_extract_yaml_scalar_multiline_flow(self) -> None:
+        lines = ["description: First line", "  second line", "  third line", "license: MIT"]
+        self.assertEqual(vs.extract_yaml_scalar(lines, "description"), "First line second line third line")
+
+    def test_valid_repo_passes_strict(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            _create_min_repo(root)
+            self.assertEqual(vs.validate_repo(root, strict=True), 0)
+
+    def test_readme_version_mismatch_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            _create_min_repo(root, version="0.2.0", readme_version="0.1.0")
+            self.assertEqual(vs.validate_repo(root), 1)
+
+    def test_skill_tests_directory_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            sdir = _create_min_repo(root)
+            (sdir / "tests").mkdir()
+            self.assertEqual(vs.validate_repo(root), 1)
+
+    def test_description_budget_warn_and_error(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            _create_min_repo(root, description="a" * 400)
+            self.assertEqual(vs.validate_repo(root, strict=False), 0)
+            self.assertEqual(vs.validate_repo(root, strict=True), 1)
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            _create_min_repo(root, description="a" * 860)
+            self.assertEqual(vs.validate_repo(root, strict=False), 1)
+
+    def test_compatibility_max_len_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            _create_min_repo(root, compatibility="x" * 501)
+            self.assertEqual(vs.validate_repo(root), 1)
+
+    def test_broken_bundled_reference_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            _create_min_repo(root, body="Run `scripts/missing.py`.\n")
+            errors: List[str] = []
+            vs.validate_skill_file(root / "skills" / "demo-skill", errors)
+            self.assertTrue(any("scripts/missing.py" in e for e in errors), errors)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate SKILL.md contracts and README links."""
+"""Validate SKILL.md contracts, packaging hygiene, and README/docs/tests sync."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import argparse
 import re
 import sys
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 FRONTMATTER_RE = re.compile(r"^---\n(.*?)\n---(?:\n|$)", re.DOTALL)
@@ -15,6 +15,9 @@ METADATA_VERSION_RE = re.compile(r'^\s+version:\s*"(\d+\.\d+\.\d+)"\s*$')
 MAX_SKILL_LINES = 500
 MAX_NAME_LEN = 64
 MAX_DESC_LEN = 1024
+WARN_DESC_LEN = 350
+ERROR_DESC_LEN = 850
+MAX_COMPAT_LEN = 500
 ALLOWED_FRONTMATTER_KEYS = {
     "name",
     "description",
@@ -23,30 +26,49 @@ ALLOWED_FRONTMATTER_KEYS = {
     "metadata",
     "allowed-tools",
 }
+ALLOWED_SKILL_ENTRIES = {"SKILL.md", "scripts", "references", "assets", "LICENSE", "__pycache__"}
+REL_REF_RE = re.compile(
+    r"(?<![\w/$<.{*-])((?:scripts|references|assets)/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*)"
+)
+README_ROW_RE = re.compile(
+    r"^\|\s*\[`([^`]+)`\]\(skills/([^/]+)/SKILL\.md\)\s*\|\s*`([^`]+)`\s*\|[^|]*\|[^|]*\|\s*\[Guide\]\((docs/[^)]+)\)\s*\|"
+)
 
 
 def strip_yaml_scalar(raw: str) -> str:
-    """Strip unquoted inline YAML comments and surrounding quotes."""
+    """Strip unquoted inline YAML comments and surrounding quotes (handling escapes)."""
     value = raw.strip()
     if not value:
         return ""
     if value[0] in ('"', "'"):
         quote = value[0]
-        if len(value) >= 2 and value.endswith(quote):
-            return value[1:-1]
-        end_idx = value.find(quote, 1)
-        if end_idx != -1:
-            return value[1:end_idx]
+        chars: List[str] = []
+        i = 1
+        while i < len(value):
+            ch = value[i]
+            if quote == '"' and ch == "\\" and i + 1 < len(value):
+                chars.append(value[i + 1])
+                i += 2
+                continue
+            if quote == "'" and ch == "'" and i + 1 < len(value) and value[i + 1] == "'":
+                chars.append("'")
+                i += 2
+                continue
+            if ch == quote:
+                return "".join(chars)
+            chars.append(ch)
+            i += 1
         return value
     if " #" in value:
         value = value.split(" #", 1)[0].strip()
     return value
 
 
-def extract_description(fm_lines: List[str]) -> str:
-    """Extract single-line or YAML block-scalar description from frontmatter."""
+def extract_yaml_scalar(fm_lines: List[str], key: str) -> str:
+    """Extract single-line, block scalar (|/>), or multi-line plain flow scalar."""
+    pat = re.compile(rf"^{re.escape(key)}:\s*(.*)$")
     for idx, line in enumerate(fm_lines):
-        m = re.match(r"^description:\s*(.*)$", line)
+        m = pat.match(line)
         if not m:
             continue
         raw = m.group(1).strip()
@@ -58,8 +80,23 @@ def extract_description(fm_lines: List[str]) -> str:
                 else:
                     break
             return " ".join(p for p in parts if p).strip()
-        return strip_yaml_scalar(raw)
+        cont: List[str] = []
+        if raw and raw[0] not in ('"', "'"):
+            for sub in fm_lines[idx + 1 :]:
+                if sub.startswith((" ", "\t")) and sub.strip():
+                    cont.append(sub.strip())
+                else:
+                    break
+        base = strip_yaml_scalar(raw)
+        if cont:
+            return f"{base} {' '.join(cont)}".strip()
+        return base
     return ""
+
+
+def extract_description(fm_lines: List[str]) -> str:
+    """Extract description from frontmatter (backwards-compatible wrapper)."""
+    return extract_yaml_scalar(fm_lines, "description")
 
 
 def extract_metadata_version(
@@ -94,13 +131,63 @@ def extract_metadata_version(
     return None, "missing 'version' entry inside 'metadata:' block"
 
 
+def _check_skill_hygiene(skill_dir: Path, errors: List[str]) -> None:
+    rel_dir = f"skills/{skill_dir.name}"
+    for entry in sorted(skill_dir.iterdir()):
+        if entry.name.startswith("."):
+            continue
+        if entry.name == "tests":
+            errors.append(
+                f"{rel_dir}/tests: tests must live under root tests/{skill_dir.name}/, not inside the skill package"
+            )
+        elif entry.name not in ALLOWED_SKILL_ENTRIES:
+            errors.append(
+                f"{rel_dir}/{entry.name}: unexpected top-level entry in runtime skill package"
+            )
+
+
+def _check_skill_references(
+    skill_dir: Path, body: str, errors: List[str], warnings: List[str]
+) -> None:
+    rel_path = f"skills/{skill_dir.name}/SKILL.md"
+    seen: set[str] = set()
+    for match in REL_REF_RE.finditer(body):
+        ref = match.group(1).rstrip(".,;:)")
+        if ref in seen or "/" not in ref:
+            continue
+        seen.add(ref)
+        # Skip workspace example paths like docs/manual_book/assets/...
+        start = match.start(1)
+        prefix = body[max(0, start - 20) : start]
+        if prefix.endswith("manual_book/") or prefix.endswith("SKILL_DIR/"):
+            continue
+        # Skip generic placeholder or glob/template references
+        base = ref.rsplit("/", 1)[-1]
+        if base in ("foo.py", "example.py", "script.py"):
+            continue
+        if not (skill_dir / ref).exists():
+            # Allow directory-level references ending with /
+            if ref.endswith("/") and (skill_dir / ref.rstrip("/")).is_dir():
+                continue
+            errors.append(f"{rel_path}: broken bundled file reference '{ref}'")
+
+    test_ref = f"tests/{skill_dir.name}"
+    if test_ref in body:
+        warnings.append(
+            f"{rel_path}: references repo-only '{test_ref}' (not shipped in standalone skill installs)"
+        )
+
+
 def validate_skill_file(
-    skill_dir: Path, errors: List[str]
+    skill_dir: Path, errors: List[str], warnings: Optional[List[str]] = None
 ) -> Optional[Tuple[str, int]]:
     """Validate a single skills/<name>/SKILL.md file and return (version, lines)."""
+    warns = warnings if warnings is not None else []
     name = skill_dir.name
     skill_md = skill_dir / "SKILL.md"
     rel_path = f"skills/{name}/SKILL.md"
+
+    _check_skill_hygiene(skill_dir, errors)
 
     if not skill_md.is_file():
         errors.append(f"{rel_path}: missing SKILL.md")
@@ -119,6 +206,7 @@ def validate_skill_file(
         return None
 
     fm = fm_match.group(1)
+    body = content[fm_match.end() :]
     fm_lines = fm.splitlines()
 
     name_match = re.search(r"^name:\s*(.+)$", fm, re.MULTILINE)
@@ -133,12 +221,26 @@ def validate_skill_file(
         if not NAME_RE.match(fm_name) or len(fm_name) > MAX_NAME_LEN:
             errors.append(f"{rel_path}: invalid skill name format {fm_name!r}")
 
-    desc = extract_description(fm_lines)
+    desc = extract_yaml_scalar(fm_lines, "description")
     if not desc:
         errors.append(f"{rel_path}: missing frontmatter 'description'")
     elif len(desc) > MAX_DESC_LEN:
         errors.append(
             f"{rel_path}: description length {len(desc)} exceeds {MAX_DESC_LEN} chars"
+        )
+    elif len(desc) > ERROR_DESC_LEN:
+        errors.append(
+            f"{rel_path}: description length {len(desc)} exceeds Level 1 ceiling ({ERROR_DESC_LEN} chars)"
+        )
+    elif len(desc) > WARN_DESC_LEN:
+        warns.append(
+            f"{rel_path}: description length {len(desc)} exceeds target budget ({WARN_DESC_LEN} chars)"
+        )
+
+    compat = extract_yaml_scalar(fm_lines, "compatibility")
+    if compat and len(compat) > MAX_COMPAT_LEN:
+        errors.append(
+            f"{rel_path}: compatibility length {len(compat)} exceeds {MAX_COMPAT_LEN} chars"
         )
 
     if re.search(r"^version:", fm, re.MULTILINE):
@@ -158,12 +260,26 @@ def validate_skill_file(
         errors.append(f"{rel_path}: {ver_err}")
         return None
 
+    _check_skill_references(skill_dir, body, errors, warns)
     return version, len(lines)
 
 
-def validate_repo(root: Path) -> int:
-    """Validate all skills and README synchronization."""
+def _parse_readme_rows(readme_text: str) -> Dict[str, Tuple[str, str]]:
+    """Return {skill_name: (version, docs_path)} parsed from README Available Skills table."""
+    rows: Dict[str, Tuple[str, str]] = {}
+    for line in readme_text.splitlines():
+        m = README_ROW_RE.match(line.strip())
+        if m:
+            label, dir_name, version, doc_path = m.groups()
+            if label == dir_name:
+                rows[dir_name] = (version, doc_path)
+    return rows
+
+
+def validate_repo(root: Path, strict: bool = False) -> int:
+    """Validate all skills, packaging hygiene, and README/docs/tests synchronization."""
     errors: List[str] = []
+    warnings: List[str] = []
     skills_dir = root / "skills"
     if not skills_dir.is_dir():
         print(f"[ERROR] {skills_dir}: skills directory not found", file=sys.stderr)
@@ -173,11 +289,13 @@ def validate_repo(root: Path) -> int:
         p for p in skills_dir.iterdir() if p.is_dir() and not p.name.startswith(".")
     )
 
+    versions: Dict[str, str] = {}
     for skill_dir in skill_dirs:
         err_before = len(errors)
-        result = validate_skill_file(skill_dir, errors)
+        result = validate_skill_file(skill_dir, errors, warnings)
         if result is not None:
             version, line_count = result
+            versions[skill_dir.name] = version
             if len(errors) == err_before:
                 print(f"[OK] {skill_dir.name}: v{version} ({line_count} lines)")
 
@@ -186,14 +304,41 @@ def validate_repo(root: Path) -> int:
         errors.append("README.md: file not found")
     else:
         readme_text = readme_path.read_text(encoding="utf-8")
+        readme_rows = _parse_readme_rows(readme_text)
         for skill_dir in skill_dirs:
-            expected_ref = f"skills/{skill_dir.name}/SKILL.md"
+            name = skill_dir.name
+            expected_ref = f"skills/{name}/SKILL.md"
             if expected_ref not in readme_text:
                 errors.append(f"README.md: missing reference to '{expected_ref}'")
+            if name not in readme_rows:
+                errors.append(
+                    f"README.md: missing Available Skills table row for '{name}'"
+                )
+            else:
+                rm_ver, doc_rel = readme_rows[name]
+                if name in versions and rm_ver != versions[name]:
+                    errors.append(
+                        f"README.md: version mismatch for '{name}' (README={rm_ver!r}, SKILL.md={versions[name]!r})"
+                    )
+                if not (root / doc_rel).is_file():
+                    errors.append(f"README.md: missing guide file '{doc_rel}'")
+            install_cmd = f"npx skills add sepsarip/agent-skills --skill {name}"
+            if install_cmd not in readme_text:
+                errors.append(f"README.md: missing install command '{install_cmd}'")
+            test_dir = root / "tests" / name
+            if not test_dir.is_dir() or not any(test_dir.iterdir()):
+                errors.append(f"tests/{name}: missing root test directory for skill '{name}'")
+
+    for warn in warnings:
+        print(f"[WARN] {warn}", file=sys.stderr)
 
     if errors:
         for err in errors:
             print(f"[ERROR] {err}", file=sys.stderr)
+        return 1
+
+    if strict and warnings:
+        print(f"[ERROR] --strict mode failed with {len(warnings)} warning(s)", file=sys.stderr)
         return 1
 
     print("[OK] All SKILL.md contracts and README.md are in sync")
@@ -203,7 +348,7 @@ def validate_repo(root: Path) -> int:
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     """Parse CLI arguments."""
     parser = argparse.ArgumentParser(
-        description="Validate SKILL.md frontmatter and README links."
+        description="Validate SKILL.md frontmatter, packaging hygiene, and README sync."
     )
     parser.add_argument(
         "--root",
@@ -211,13 +356,18 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         default=Path(__file__).resolve().parent.parent,
         help="Repository root directory (defaults to parent of scripts/).",
     )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Treat warnings (e.g., description budget > 350 chars) as errors.",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: Optional[List[str]] = None) -> int:
     """CLI entrypoint."""
     args = parse_args(argv)
-    return validate_repo(args.root.resolve())
+    return validate_repo(args.root.resolve(), strict=args.strict)
 
 
 if __name__ == "__main__":
