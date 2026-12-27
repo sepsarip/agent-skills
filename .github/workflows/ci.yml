@@ -30,13 +30,16 @@ jobs:
 
       - name: Run Python unit tests
         run: |
-          python3 -m unittest discover -s tests/code-to-business-flow -v
-          python3 -m unittest discover -s tests/dataflow-generator -v
-          python3 -m unittest discover -s tests/license-audit -v
-          python3 -m unittest discover -s tests/meeting-to-action-plan -v
-          python3 -m unittest discover -s tests/pitch-deck-generator -v
-          python3 -m unittest discover -s tests/urs-generator -v
-          python3 -m unittest discover -s tests/user-manual-generator -v
+          set -e
+          ran=0
+          for d in tests/*/; do
+            if compgen -G "${d}test*.py" > /dev/null; then
+              echo "=== Running unittest in ${d} ==="
+              python3 -m unittest discover -s "$d" -v
+              ran=$((ran + 1))
+            fi
+          done
+          test "$ran" -ge 7
 
       - name: Run Node.js tests
         run: node --test --test-timeout=120000 tests/record-web-demo/test_harness.mjs
