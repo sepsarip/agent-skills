@@ -30,7 +30,7 @@ Verify `python3 --version` is 3.8+. Scripts use only the Python standard library
 
 **If the user gave a URS (a Markdown file or folder):**
 ```bash
-python SKILL_DIR/scripts/parse_urs_context.py <urs.md-or-folder>      # add --json for structured output
+python3 "$SKILL_DIR/scripts/parse_urs_context.py" <urs.md-or-folder>      # add --json for structured output
 ```
 It lists actors (`ACT-XX`), epics (`EPIC-XX`), stories (`US-XXX`) with their parent epic and mapped actor, *candidate* data stores, and a proposed Level 1 grouping. Read its warnings: a story with no role/action sentence or an unmapped role means the URS needs a human look, not a guess. The candidate stores are heuristic - confirm each against the story text.
 
@@ -60,7 +60,7 @@ Naming: processes are `Active Verb + Object`; flows and stores are noun phrases.
 ### 4. Validate, and fix until it passes
 Save the draft (for example `output/DFD-Specification.md`) and run:
 ```bash
-python SKILL_DIR/scripts/validate_dfd.py output/DFD-Specification.md [--urs <urs.md-or-folder>]
+python3 "$SKILL_DIR/scripts/validate_dfd.py" output/DFD-Specification.md [--urs <urs.md-or-folder>]
 ```
 Pass `--urs` whenever a URS exists; it adds checks that every story and epic is traced.
 
@@ -72,7 +72,7 @@ Findings are `ERROR` (must fix) or `WARN` (judgement: fix it, or keep it and say
 
 ### 5. Render and hand over
 ```bash
-python SKILL_DIR/scripts/render_dfd.py output/DFD-Specification.md output/DFD-Interactive.html [--urs <urs>]
+python3 "$SKILL_DIR/scripts/render_dfd.py" output/DFD-Specification.md output/DFD-Interactive.html [--urs <urs>]
 ```
 The renderer re-validates and refuses to build a dashboard from a failing spec. The result has live diagrams, a table of contents, text search, a STRIDE category filter, an `[ASSUMPTION]`-only filter, the validation verdict, and PDF export.
 

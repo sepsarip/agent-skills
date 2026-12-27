@@ -37,8 +37,14 @@ EPIC_HEAD = re.compile(r"^#{1,6}\s*\[?(EPIC-\d+)\]?\s*[:—–-]?\s*(.+?)\s*$")
 STORY_HEAD = re.compile(r"^(#{2,6})\s*\[?(US-\d+)\]?\s*[:—–-]?\s*(.*?)\s*$")
 STORY_ROW = re.compile(r"^\|\s*\**\[?(US-\d+)\]?\**\s*\|(.+)\|\s*$")
 HEADING = re.compile(r"^(#{1,6})\s")
-ROLE_RE = re.compile(r"(?:\*\*)?As an?(?:\*\*)?\s*`?([^`,\n]+?)`?\s*,", re.I)
-ACTION_RE = re.compile(r"(?:\*\*)?I want(?: to)?(?:\*\*)?\s*`?(.+?)`?\s*(?:,?\s*(?:\*\*)?so that\b|$)", re.I | re.M)
+ROLE_RE = re.compile(r"(?:\*\*)?(?:As an?|Sebagai(?:\s+seorang)?)(?:\*\*)?\s*`?([^`,\n]+?)`?\s*,", re.I)
+ACTION_RE = re.compile(
+    r"(?:\*\*)?(?:I want(?: to)?|saya ingin)(?:\*\*)?\s*`?(.+?)`?\s*(?:,?\s*(?:\*\*)?(?:so that|agar)\b|$)",
+    re.I | re.M,
+)
+URS_CAPABILITY_HEAD = re.compile(r"^###\s+3\.(\d+)\s+(.+?)\s*$")
+URS_ACTORS_HEAD = re.compile(r"^###\s+2\.1\b.*(?:actor|aktor|peran)", re.I)
+GENERIC_ACTOR_ROW = re.compile(r"^\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|")
 EPIC_REF = re.compile(r"Epic\W{0,6}(EPIC-\d+)", re.I)
 STORE_RE = re.compile(
     r"\b(?:stor(?:e|es|ed|ing)|sav(?:e|es|ed|ing)|persist\w*|record(?:s|ed)?|retain\w*|archiv\w*|"
@@ -71,6 +77,8 @@ def parse_urs_text(text: str, source: str = "") -> dict:
     seen_actor, seen_epic = set(), set()
     cur_epic: Optional[str] = None
     story: Optional[dict] = None
+    in_actor_table = False
+    auto_actor_idx = 0
 
     def close_story() -> None:
         nonlocal story
@@ -82,6 +90,7 @@ def parse_urs_text(text: str, source: str = "") -> dict:
         sm = STORY_HEAD.match(line)
         if sm:
             close_story()
+            in_actor_table = False
             story = {"level": len(sm.group(1)), "id": sm.group(2), "title": _clean(sm.group(3)),
                      "epic": cur_epic, "lines": []}
             continue
@@ -91,6 +100,19 @@ def parse_urs_text(text: str, source: str = "") -> dict:
         if story is not None:
             story["lines"].append(line)
             continue
+        if hm:
+            if URS_ACTORS_HEAD.match(line):
+                in_actor_table = True
+                continue
+            in_actor_table = False
+            cap_m = URS_CAPABILITY_HEAD.match(line)
+            if cap_m:
+                eid = f"EPIC-{int(cap_m.group(1)):02d}"
+                if eid not in seen_epic:
+                    seen_epic.add(eid)
+                    out["epics"].append({"id": eid, "title": _clean(cap_m.group(2))})
+                cur_epic = eid
+                continue
         rm = STORY_ROW.match(line)
         if rm:
             out["stories"].append(_finish_story({"level": 0, "id": rm.group(1), "title": "", "epic": cur_epic,
@@ -109,6 +131,25 @@ def parse_urs_text(text: str, source: str = "") -> dict:
         if am and am.group(1) not in seen_actor:
             seen_actor.add(am.group(1))
             out["actors"].append({"id": am.group(1), "name": _clean(am.group(2))})
+            continue
+        if in_actor_table and line.strip().startswith("|"):
+            if re.match(r"^\|[\s\-:|]+\|$", line.strip()):
+                continue
+            gm = GENERIC_ACTOR_ROW.match(line.strip())
+            if gm:
+                name_raw = _clean(gm.group(1))
+                if name_raw.lower() in ("actor", "aktor", "role", "peran", "name", "nama", "id"):
+                    continue
+                if re.match(r"^ACT-\d+$", name_raw):
+                    continue
+                if name_raw.lower() not in {a["name"].lower() for a in out["actors"]}:
+                    auto_actor_idx += 1
+                    aid = f"ACT-{auto_actor_idx:02d}"
+                    while aid in seen_actor:
+                        auto_actor_idx += 1
+                        aid = f"ACT-{auto_actor_idx:02d}"
+                    seen_actor.add(aid)
+                    out["actors"].append({"id": aid, "name": name_raw})
     close_story()
     return out
 
