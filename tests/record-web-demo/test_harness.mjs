@@ -243,3 +243,72 @@ test('runWithNativeCdp terminates spawned browser process on DevTools startup ti
   }
 });
 
+test('programmatic import works when process.argv[1] is undefined', () => {
+  const url = new URL(`file://${HARNESS_CLI}`).href;
+  const res = execFileSync(
+    process.execPath,
+    ['--input-type=module', '-e', `import { discoverEnvironment } from ${JSON.stringify(url)}; console.log(typeof discoverEnvironment);`],
+    { encoding: 'utf8' }
+  );
+  assert.equal(res.trim(), 'function');
+});
+
+test('stagingDir preserves runner.mjs on failure while cleaning run subdirectory', async () => {
+  if (process.platform === 'win32') return;
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rwd-keep-runner-'));
+  const stagingDir = path.join(tmpDir, '.temp');
+  fs.mkdirSync(stagingDir, { recursive: true });
+  const runnerPath = path.join(stagingDir, 'runner.mjs');
+  fs.writeFileSync(runnerPath, '// keep me\n');
+  try {
+    await assert.rejects(() => recordDemo({
+      url: 'about:blank',
+      output: path.join(tmpDir, 'out.mp4'),
+      driver: 'unsupported-driver',
+      stagingDir,
+    }, async () => {}));
+    assert.equal(fs.existsSync(runnerPath), true, 'runner.mjs must not be deleted on failure');
+    assert.deepEqual(fs.readdirSync(stagingDir), ['runner.mjs'], 'run-* temp dir must be cleaned up');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('ws-cdp reassembles fragmented frames and rejects pending calls on close', async () => {
+  const http = await import('node:http');
+  const crypto = await import('node:crypto');
+  const { openWsClient, createCdpConnection } = await import('../../skills/record-web-demo/scripts/lib/ws-cdp.mjs');
+
+  const makeFrame = (data, opcode, fin) => {
+    const payload = Buffer.from(data);
+    const header = Buffer.alloc(2);
+    header[0] = (fin ? 0x80 : 0x00) | opcode;
+    header[1] = payload.length;
+    return Buffer.concat([header, payload]);
+  };
+
+  const server = http.createServer();
+  server.on('upgrade', (req, socket) => {
+    const accept = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B99').digest('base64');
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    socket.on('data', () => {
+      // Send a fragmented response for id=1, then close before answering id=2.
+      socket.write(makeFrame('{"id":1,', 0x1, false));
+      socket.write(makeFrame('"result":{"ok":true}}', 0x0, true));
+      setTimeout(() => socket.end(), 30);
+    });
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  try {
+    const ws = await openWsClient(`ws://127.0.0.1:${port}/devtools`);
+    const { cdp } = createCdpConnection(ws);
+    const res1 = await cdp('Test.fragmented');
+    assert.deepEqual(res1, { ok: true });
+    await assert.rejects(() => cdp('Test.closed'), /WebSocket/);
+  } finally {
+    server.close();
+  }
+});
+
