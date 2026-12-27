@@ -19,6 +19,12 @@ import re
 import sys
 from pathlib import Path
 
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
+from meeting_lib import split_row
+
 TS_RE = re.compile(r"`?@\[(\d{2}:\d{2}:\d{2})(?:\s*(->|-|\u2192)\s*(\d{2}:\d{2}:\d{2}))?\]`?")
 BADGE_RE = re.compile(r"`?\[(ACTIVE|OVERTURNED|NEEDS-REVIEW)\]`?")
 LATEX = [(r"$\rightarrow$", "\u2192"), (r"$T_{\text{meeting}}$", "T<sub>meeting</sub>"),
@@ -55,11 +61,6 @@ def format_inline(text: str) -> str:
     out = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"<em>\1</em>", out)
     out = re.sub(r"`([^`]+)`", r"<code>\1</code>", out)
     return re.sub(f"{OPEN}(\\d+){CLOSE}", lambda m: stash[int(m.group(1))], out)
-
-
-def split_row(stripped: str) -> list:
-    inner = stripped[1:-1]
-    return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", inner)]
 
 
 def compile_markdown_to_html(md_text: str) -> tuple:
@@ -196,7 +197,7 @@ def main() -> int:
                                     "A relative path from the HTML file is stored; keep the two together.")
     ap.add_argument("--offset", type=float, default=0, help="Seconds added when seeking (trimmed recordings)")
     ap.add_argument("--template", help="Custom HTML template (default: assets/meeting-report-template.html)")
-    ap.add_argument("--mermaid-url", default="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js",
+    ap.add_argument("--mermaid-url", default="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js",
                     help="Mermaid script URL (pin/host your own for offline use)")
     args = ap.parse_args()
 

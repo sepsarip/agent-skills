@@ -32,6 +32,15 @@ import sys
 import unicodedata
 from pathlib import Path
 
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
+from meeting_lib import WEEKDAYS_EN as _WEEKDAYS_EN, WEEKDAYS_ID as _WEEKDAYS_ID, hms_to_seconds, split_row
+
+WEEKDAYS_EN = [w.lower() for w in _WEEKDAYS_EN]
+WEEKDAYS_ID = [w.lower() for w in _WEEKDAYS_ID]
+
 PLACEHOLDER_RE = re.compile(r"\{\{[A-Z0-9_]+\}\}")
 TS_RE = re.compile(r"@\[(\d{2}:\d{2}:\d{2})(?:\s*(?:->|-|\u2192)\s*(\d{2}:\d{2}:\d{2}))?\]")
 BARE_TS_RE = re.compile(r"(\d{2}:\d{2}:\d{2})(?:\s*(?:->|-|\u2192)\s*(\d{2}:\d{2}:\d{2}))?")
@@ -47,16 +56,9 @@ REQUIRED_JSON_KEYS = {
 }
 STATUS_OK = {"todo", "in progress", "done", "blocked"}
 PRIORITY_OK = {"critical", "high", "medium", "low", "p0", "p1", "p2", "p3"}
-WEEKDAYS_EN = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
-WEEKDAYS_ID = ["senin", "selasa", "rabu", "kamis", "jumat", "sabtu", "minggu"]
 
 
 # --------------------------------------------------------------------------- #
-def hms_to_seconds(hms: str) -> int:
-    p = [int(x) for x in hms.split(":")]
-    return p[0] * 3600 + p[1] * 60 + p[2]
-
-
 def norm(s: str) -> str:
     """Case/punctuation/quote-insensitive form used to compare quotes with transcript text."""
     s = unicodedata.normalize("NFKC", str(s)).casefold()
@@ -77,11 +79,6 @@ def valid_iso(val: str) -> bool:
         return False
     h, mi, se = m.group(1), m.group(2), m.group(3)
     return (h is None) or (int(h) < 24 and int(mi) < 60 and (se is None or int(se) < 60))
-
-
-def split_row(line: str) -> list:
-    inner = line.strip()[1:-1]
-    return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", inner)]
 
 
 def prose_lines(raw: str) -> list:
