@@ -1,6 +1,6 @@
 ---
 name: meeting-to-action-plan
-description: Turn meeting recordings and transcripts into timestamp-grounded minutes - decisions (tracking what was overturned vs. final), an owner/deadline action plan, a needs-review queue for anything ambiguous, a follow-up schedule, and a click-to-seek HTML dashboard with calendar/CSV export. Accepts video (mp4/mkv/mov/webm), audio (mp3/m4a/wav/ogg/opus, WhatsApp voice notes, phone recordings), and transcripts (srt, vtt, Whisper/WhisperX/AssemblyAI/Deepgram JSON, Otter/Zoom/Teams text or docx, plain text, pasted dialogue). Use this whenever the user mentions meeting notes, minutes of meeting (MoM), notulen, rapat, action items, follow-ups, "who owns what", a standup/sprint/retro/client-call recording, a Zoom/Meet/Teams export, voice-to-text of a discussion, or uploads anything that looks like a conversation transcript or meeting recording - even if they never say "action plan". Works in English, Indonesian, and mixed ID/EN.
+description: Turn meeting recordings and transcripts into timestamp-grounded minutes, active vs. overturned decisions, owner/deadline action plans, triage queues, and click-to-seek HTML dashboards with .ics/CSV export. Use for MoM, notulen, rapat, action items, or follow-ups (EN/ID).
 license: MIT
 compatibility: Python 3.8+ (stdlib) for parsing/validation/rendering. Video/audio input additionally needs ffmpeg + ffprobe, and a speech-to-text engine (faster-whisper, openai-whisper, whisper.cpp, or any CLI) - see references/input-formats-and-media.md.
 metadata:
@@ -15,7 +15,24 @@ Paths below are relative to the folder containing this SKILL.md. Write work file
 
 ## Workflow
 
-### Step 0 - Identify the input and pick the path
+Copy this checklist and tick it off:
+
+```markdown
+- [ ] Step 0: Pre-flight check (`python3` 3.8+, optional `ffmpeg`/`ffprobe` for media)
+- [ ] Step 1: Identify input, scope, anchor date, language, and privacy
+- [ ] Step 2: Ingest audio/video (`scripts/ingest_media.py`, skip for text)
+- [ ] Step 3: Normalize transcript & build calendar (`scripts/parse_transcript.py`)
+- [ ] Step 4: Locate spans (±3 turns / ±30s)
+- [ ] Step 5: Apply state overwrite, coreference, speaker grounding & date normalization
+- [ ] Step 6: Draft `meeting-report.md` from `assets/meeting-report-template.md`
+- [ ] Step 7: Validate with `scripts/validate_meeting.py` until exit `0`
+- [ ] Step 8: Render `meeting-report.html` (`scripts/render_meeting.py`)
+- [ ] Step 9: Hand over files, `[NEEDS-REVIEW]` items & assumptions
+```
+
+### Step 0 - Pre-flight check & identify input
+
+Verify `python3 --version` is 3.8+. If the input is audio/video, also check `command -v ffmpeg && command -v ffprobe` (see Step 2 for fallback guidance when missing).
 
 | The user gave you | Do this first |
 |---|---|
