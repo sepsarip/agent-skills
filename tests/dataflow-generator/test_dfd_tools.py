@@ -393,5 +393,31 @@ class Template(unittest.TestCase):
             self.assertIn(token, shell)
 
 
+class InteropAndSecurity(unittest.TestCase):
+    def test_render_escapes_quotes_in_link_href(self):
+        rendered = R.inline('[click](https://example.com/"onmouseover="alert(1))')
+        self.assertNotIn('onmouseover="alert(1)"', rendered)
+
+    def test_parse_urs_generator_worked_example_and_indonesian_story(self):
+        worked = ROOT.parent / "urs-generator" / "references" / "worked-example.md"
+        d = P.parse_urs_path(worked)
+        self.assertGreater(len(d["actors"]), 0, d)
+        self.assertGreater(len(d["epics"]), 0, d)
+        self.assertGreater(len(d["stories"]), 0, d)
+
+        id_doc = (
+            "### 2.1 Aktor\n"
+            "| Aktor | Tipe | Deskripsi |\n|---|---|---|\n| Kasir | Manusia | Memproses transaksi |\n\n"
+            "### 3.1 Pembayaran\n"
+            "#### [US-001] Catat Pembayaran\n"
+            "**Sebagai** Kasir, **saya ingin** mencatat pembayaran tunai, **agar** laci kas sesuai.\n"
+        )
+        parsed = P.parse_urs_text(id_doc)
+        self.assertEqual(parsed["actors"][0]["name"], "Kasir")
+        self.assertEqual(parsed["epics"][0]["id"], "EPIC-01")
+        self.assertEqual(parsed["stories"][0]["role"], "Kasir")
+        self.assertEqual(parsed["stories"][0]["action"], "mencatat pembayaran tunai")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

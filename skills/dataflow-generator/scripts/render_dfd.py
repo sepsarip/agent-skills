@@ -24,7 +24,8 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from validate_dfd import validate_text, split_cells  # noqa: E402
+from dfd_lib import front_matter, split_raw  # noqa: E402
+from validate_dfd import validate_text  # noqa: E402
 
 MATH = {r"\geq": "≥", r"\leq": "≤", r"\ge": "≥", r"\le": "≤", r"\to": "→", r"\pm": "±", r"\land": "∧"}
 BADGE = re.compile(r"\$(PII|Credentials|Confidential|Internal|Public|Unencrypted)\b")
@@ -49,7 +50,7 @@ def _badges(s: str) -> str:
 
 
 def inline(text: str) -> str:
-    t = _demath(html.escape(text, quote=False))
+    t = _demath(html.escape(text, quote=True))
     codes: List[str] = []
 
     def stash(m: "re.Match[str]") -> str:
@@ -58,7 +59,13 @@ def inline(text: str) -> str:
 
     t = re.sub(r"`([^`]+)`", stash, t)
     t = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", t)
-    t = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+|#[\w-]+)\)", r'<a href="\2">\1</a>', t)
+
+    def _link(m: "re.Match[str]") -> str:
+        label = m.group(1)
+        href = html.escape(html.unescape(m.group(2)), quote=True)
+        return f'<a href="{href}">{label}</a>'
+
+    t = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+|#[\w-]+)\)", _link, t)
     t = _badges(t)
     return re.sub(r"\x00(\d+)\x00", lambda m: f"<code>{_badges(codes[int(m.group(1))])}</code>", t)
 
@@ -181,23 +188,7 @@ def _table(block: List[str]) -> str:
     return f'<div class="table-wrap"><table>{h}<tbody>{"".join(trs)}</tbody></table></div>'
 
 
-def split_raw(line: str) -> List[str]:
-    """Like validate_dfd.split_cells but keeps backticks/asterisks (inline() formats them)."""
-    return [c.replace("\\|", "|").strip() for c in re.split(r"(?<!\\)\|", line.strip()[1:-1])]
-
-
 # ----------------------------------------------------------------------------- page parts
-def front_matter(md: str) -> Dict[str, str]:
-    m = re.match(r"^---\n(.*?)\n---\n", md.replace("\r\n", "\n"), re.S)
-    out: Dict[str, str] = {}
-    if m:
-        for line in m.group(1).splitlines():
-            k, _, v = line.partition(":")
-            if k.strip() and v.strip():
-                out[k.strip()] = v.strip().strip('"')
-    return out
-
-
 def meta_card(fm: Dict[str, str]) -> str:
     keys = [("document_id", "Document"), ("version", "Version"), ("date", "Date"), ("source_urs", "Source URS"), ("standard", "Standard")]
     items = "".join(f"<div><dt>{label}</dt><dd>{html.escape(fm[k])}</dd></div>" for k, label in keys if k in fm)

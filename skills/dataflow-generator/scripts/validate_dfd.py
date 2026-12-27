@@ -30,6 +30,28 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from dfd_lib import (  # noqa: E402, F401
+    EDGE_A,
+    EDGE_B,
+    NODE_RE,
+    SKIP_LINE,
+    Flow,
+    MermaidResult,
+    Table,
+    cell,
+    df_ids,
+    find_table,
+    front_matter,
+    labels_in,
+    mermaid_blocks,
+    parse_mermaid,
+    parse_tables,
+    split_cells,
+    split_sections,
+    strip_comments_and_fences,
+)
+
 # --------------------------------------------------------------------------- #
 # Rule catalogue: code -> (severity, what it catches, default fix hint)
 # --------------------------------------------------------------------------- #
@@ -205,156 +227,6 @@ class Report:
             self.findings = [f for f in self.findings if not any(f.code.startswith(i) for i in ignored)]
 
 
-@dataclass
-class Table:
-    marker: Optional[str]
-    headers: List[str]
-    rows: List[List[str]]
-
-    def col(self, *needles: str) -> Optional[int]:
-        for i, h in enumerate(self.headers):
-            hl = h.lower()
-            if any(n in hl for n in needles):
-                return i
-        return None
-
-
-@dataclass
-class Flow:
-    id: str
-    src: str
-    src_type: str
-    tgt: str
-    tgt_type: str
-    payload: str
-
-
-# --------------------------------------------------------------------------- #
-# Markdown helpers
-# --------------------------------------------------------------------------- #
-def split_cells(line: str) -> List[str]:
-    inner = line.strip()[1:-1]
-    cells = re.split(r"(?<!\\)\|", inner)
-    return [c.replace("\\|", "|").strip().strip("`*").strip() for c in cells]
-
-
-def parse_tables(text: str) -> List[Table]:
-    tables: List[Table] = []
-    marker: Optional[str] = None
-    block: List[str] = []
-
-    def flush() -> None:
-        nonlocal block, marker
-        if len(block) >= 2:
-            rows = [split_cells(l) for l in block if not re.match(r"^\|[\s\-:|]+\|$", l.strip())]
-            if rows:
-                tables.append(Table(marker, rows[0], rows[1:]))
-                marker = None
-        block = []
-
-    for line in text.splitlines():
-        s = line.strip()
-        m = re.match(r"<!--\s*LINTER_TABLE:(\w+)\s*-->", s)
-        if m:
-            flush()
-            marker = m.group(1)
-            continue
-        if s.startswith("|") and s.endswith("|"):
-            block.append(s)
-        else:
-            flush()
-            if s and not s.startswith("<!--"):
-                marker = None  # a marker only binds to a table that follows it directly
-    flush()
-    return tables
-
-
-def split_sections(md: str) -> Dict[int, str]:
-    heads = [(m.start(), m.end(), int(m.group(2)))
-             for m in re.finditer(r"^(#{1,3})\s*([1-7])\.\s+.+$", md, re.M)]
-    out: Dict[int, str] = {}
-    for i, (_, end, n) in enumerate(heads):
-        nxt = heads[i + 1][0] if i + 1 < len(heads) else len(md)
-        out.setdefault(n, md[end:nxt])
-    return out
-
-
-def find_table(tables: List[Table], *header_needles: str) -> Optional[Table]:
-    for t in tables:
-        if t.col(*header_needles) is not None:
-            return t
-    return None
-
-
-def cell(row: List[str], idx: Optional[int]) -> str:
-    return row[idx] if idx is not None and idx < len(row) else ""
-
-
-def df_ids(text: str) -> List[str]:
-    return re.findall(r"DF-\d+", text)
-
-
-def labels_in(text: str) -> Set[str]:
-    return set(re.findall(r"\$(Public|Internal|Confidential|PII|Credentials)\b", text))
-
-
-# --------------------------------------------------------------------------- #
-# Mermaid parsing
-# --------------------------------------------------------------------------- #
-_OPEN = r"(?:\(\(|\[\(|\[\[|\(\[|\[|\(|\{)"
-_CLOSE = r"(?:\)\)|\)\]|\]\]|\]\)|\]|\)|\})"
-NODE_RE = re.compile(r"(?<![\w.-])([A-Za-z_]\w*)\s*" + _OPEN + r'\s*"([^"]*)"\s*' + _CLOSE)
-EDGE_A = re.compile(r'^\s*([A-Za-z_]\w*)\s*(?:-->|==>|-\.->)\s*(?:\|\s*"?(.*?)"?\s*\|)?\s*([A-Za-z_]\w*)\s*;?\s*$')
-EDGE_B = re.compile(r'^\s*([A-Za-z_]\w*)\s*(?:--|==)\s*"?([^"]*?)"?\s*(?:-->|==>)\s*([A-Za-z_]\w*)\s*;?\s*$')
-SKIP_LINE = re.compile(r"^\s*(?:flowchart|graph|subgraph|end|classDef|class|style|linkStyle|direction|click)\b|^\s*%%", re.I)
-
-
-@dataclass
-class MermaidResult:
-    nodes: Dict[str, str] = field(default_factory=dict)  # mermaid id -> label
-    edges: List[Tuple[str, str, Optional[str], str]] = field(default_factory=list)  # src, tgt, label, raw
-    issues: List[Tuple[str, str]] = field(default_factory=list)  # (code, raw line)
-
-
-def parse_mermaid(block: str) -> MermaidResult:
-    res = MermaidResult()
-    for raw in block.splitlines():
-        line = raw.strip()
-        if not line:
-            continue
-        if re.match(r"^\s*subgraph\b", line):
-            continue
-        for m in NODE_RE.finditer(line):
-            res.nodes[m.group(1)] = m.group(2)
-        if SKIP_LINE.match(line):
-            continue
-        bare = NODE_RE.sub(lambda m: m.group(1), line)
-        if re.search(r"<-->|<--|<==>|<->", bare):
-            res.issues.append(("MERMAID-BIDIR", line))
-            continue
-        if re.search(r"(?<!-)---(?!-|>)|-\.-(?!>)", bare):
-            res.issues.append(("MERMAID-UNDIRECTED", line))
-            continue
-        m = EDGE_A.match(bare) or EDGE_B.match(bare)
-        if m:
-            res.edges.append((m.group(1), m.group(3), (m.group(2) or "").strip() or None, line))
-        elif "-->" in bare or "==>" in bare:
-            res.issues.append(("MERMAID-UNLABELED", line))
-    return res
-
-
-def mermaid_blocks(text: str) -> List[str]:
-    return re.findall(r"```mermaid\n(.*?)```", text, re.S)
-
-
-def canon(label: str) -> Optional[str]:
-    m = CANON_RE.match(label or "")
-    return m.group(1) if m else None
-
-
-# --------------------------------------------------------------------------- #
-# Registry parsing
-# --------------------------------------------------------------------------- #
 def parse_flows(tbl: Table, level: str, rep: Report) -> List[Flow]:
     flows: List[Flow] = []
     seen: Set[str] = set()
@@ -415,26 +287,41 @@ def parse_attrs(text: str) -> Dict[str, bool]:
 # --------------------------------------------------------------------------- #
 # The validator
 # --------------------------------------------------------------------------- #
+def canon(label: str) -> Optional[str]:
+    m = CANON_RE.match(label or "")
+    return m.group(1) if m else None
+
+
+def _check_structure(md: str, rep: Report) -> Tuple[Dict[int, str], Dict[int, List[Table]], List[Table]]:
+    sections = split_sections(md)
+    for n, title in REQUIRED_SECTIONS.items():
+        if not re.search(rf"^#{{1,3}}\s*{n}\.\s*{re.escape(title)}", md, re.I | re.M):
+            rep.add("STRUCT-SECTION", f"Section {n}", f"Missing required section `{n}. {title}`.")
+    prose_only = strip_comments_and_fences(md, keep_mermaid=False)
+    leftovers = sorted(set(re.findall(r"\{\{[^}\n]+\}\}", prose_only)))
+    if leftovers:
+        rep.add("STRUCT-PLACEHOLDER", "document", f"Unfilled placeholders: {', '.join(leftovers[:6])}")
+    if "project_name" not in front_matter(md):
+        rep.add("STRUCT-FRONTMATTER", "front matter", "No `project_name:` found in the YAML front matter.")
+    rep.assumptions = [re.sub(r"\s+", " ", l.strip())[:160] for l in md.splitlines() if "[ASSUMPTION]" in l]
+    section_tables: Dict[int, List[Table]] = {n: parse_tables(body) for n, body in sections.items()}
+    all_tables: List[Table] = [t for tbls in section_tables.values() for t in tbls]
+    return sections, section_tables, all_tables
+
+
 def validate_text(md: str, urs: Optional[dict] = None) -> Report:
     rep = Report()
     md = md.replace("\r\n", "\n")
 
     # --- 0. structure ------------------------------------------------------ #
-    sections = split_sections(md)
-    for n, title in REQUIRED_SECTIONS.items():
-        if not re.search(rf"^#{{1,3}}\s*{n}\.\s*{re.escape(title)}", md, re.I | re.M):
-            rep.add("STRUCT-SECTION", f"Section {n}", f"Missing required section `{n}. {title}`.")
-    leftovers = sorted(set(re.findall(r"\{\{[^}\n]+\}\}", md)))
-    if leftovers:
-        rep.add("STRUCT-PLACEHOLDER", "document", f"Unfilled placeholders: {', '.join(leftovers[:6])}")
-    if not re.search(r"^project_name:", md, re.M):
-        rep.add("STRUCT-FRONTMATTER", "front matter", "No `project_name:` found in the YAML front matter.")
-    rep.assumptions = [re.sub(r"\s+", " ", l.strip())[:160] for l in md.splitlines() if "[ASSUMPTION]" in l]
-
-    all_tables = parse_tables(md)
+    sections, section_tables, all_tables = _check_structure(md, rep)
     by_marker = {t.marker: t for t in all_tables if t.marker}
-    sec = lambda n: sections.get(n, "")  # noqa: E731
-    tables = lambda n: parse_tables(sec(n))  # noqa: E731
+
+    def sec(n: int) -> str:
+        return sections.get(n, "")
+
+    def tables(n: int) -> List[Table]:
+        return section_tables.get(n, [])
 
     # --- 1. registries ----------------------------------------------------- #
     l0_tbl, l1_tbl = by_marker.get("L0_FLOWS"), by_marker.get("L1_FLOWS")
@@ -893,7 +780,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if a.urs:
         try:
             urs = load_urs(a.urs)
-        except Exception as exc:  # noqa: BLE001
+        except (OSError, UnicodeDecodeError, ValueError) as exc:
             print(f"Could not read URS {a.urs}: {exc}", file=sys.stderr)
             return 2
     rep = validate_text(path.read_text(encoding="utf-8"), urs)

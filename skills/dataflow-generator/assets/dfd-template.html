@@ -111,7 +111,8 @@
     // If the CDN is unreachable the diagram source stays visible (see .mermaid:not([data-processed])).
     import('https://cdn.jsdelivr.net/npm/mermaid@10.9.3/dist/mermaid.esm.min.mjs')
       .then(m => {
-        m.default.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'strict' });
+        const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        m.default.initialize({ startOnLoad: false, theme: isDark ? 'dark' : 'default', securityLevel: 'strict' });
         return m.default.run({ querySelector: '.mermaid', suppressErrors: true });
       })
       .catch(() => {
