@@ -125,6 +125,7 @@ node skills/record-web-demo/scripts/demo-harness.mjs --transcode raw.webm \
 ## 🧪 Running Tests
 
 ```bash
+node --test --test-timeout=120000 tests/record-web-demo/test_harness.mjs
 ```
 
 ---
