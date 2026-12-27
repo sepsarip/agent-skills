@@ -22,6 +22,7 @@ import sys
 import zipfile
 from collections import defaultdict
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from urs_lib import VAGUE_RE  # noqa: E402  (keeps scan and validator vocabulary identical)
@@ -30,6 +31,19 @@ SKIP_DIRS = {".git", "node_modules", "__pycache__", "output", "outputs", ".venv"
 TEXT_EXT = {".md", ".txt", ".csv", ".tsv", ".json", ".yaml", ".yml", ".html", ".htm", ".rst"}
 OFFICE_EXT = {".docx", ".pptx", ".xlsx"}
 MAX_BYTES = 8_000_000
+MAX_UNCOMPRESSED_BYTES = MAX_BYTES * 4
+SECRET_RE = re.compile(
+    r"(?i)((?:password|passwd|secret|api[_-]?key|access[_-]?token|private[_-]?key)\s*[:=]\s*)\S+"
+    r"|(\bBearer\s+)[A-Za-z0-9._\-]+"
+    r"|(\bsk-)[A-Za-z0-9]{16,}"
+)
+
+
+def _redact_secrets(text: str) -> str:
+    def _sub(m: re.Match) -> str:
+        prefix = m.group(1) or m.group(2) or m.group(3) or ""
+        return f"{prefix}[REDACTED]"
+    return SECRET_RE.sub(_sub, text)
 
 ACTOR_WORDS = (
     r"admin(?:istrator)?|manager|buyer|seller|operator|client|auditor|staff|cashier|clerk|member|"
@@ -54,14 +68,41 @@ REQ_RE = re.compile(r"(?<!\w)(must|shall|should|need to|needs to|has to|have to|
 
 
 # ----------------------------------------------------------------- readers
-def _xml_text(chunk: str, tag: str) -> str:
-    return html.unescape("".join(re.findall(rf"<{tag}(?: [^>]*)?>(.*?)</{tag}>", chunk, re.S)))
+def _parse_xml_bytes(raw: bytes) -> ET.Element:
+    try:
+        return ET.fromstring(raw)
+    except ET.ParseError:
+        cleaned = re.sub(rb"<(/?)[A-Za-z0-9_]+:", rb"<\1", raw)
+        cleaned = re.sub(rb"\s+[A-Za-z0-9_]+:([A-Za-z0-9_]+=)", rb" \1", cleaned)
+        return ET.fromstring(cleaned)
+
+
+def _read_zip_xml(z: zipfile.ZipFile, name: str) -> ET.Element:
+    info = z.getinfo(name)
+    if info.file_size > MAX_UNCOMPRESSED_BYTES:
+        raise ValueError(f"Uncompressed entry {name} exceeds {MAX_UNCOMPRESSED_BYTES} bytes")
+    return _parse_xml_bytes(z.read(info))
+
+
+def _local(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
+
+
+def _para_text(elem: ET.Element) -> str:
+    parts = []
+    for node in elem.iter():
+        t = _local(node.tag)
+        if t == "t" and node.text:
+            parts.append(node.text)
+        elif t in ("tab", "br", "cr"):
+            parts.append(" ")
+    return html.unescape("".join(parts))
 
 
 def read_docx(path: Path):
     with zipfile.ZipFile(path) as z:
-        xml = z.read("word/document.xml").decode("utf-8", "ignore")
-    paras = [_xml_text(p, "w:t") for p in xml.split("</w:p>")]
+        root = _read_zip_xml(z, "word/document.xml")
+    paras = [_para_text(e) for e in root.iter() if _local(e.tag) == "p"]
     return [(i + 1, t) for i, t in enumerate(paras) if t.strip()]
 
 
@@ -72,11 +113,12 @@ def read_pptx(path: Path):
                        key=lambda n: int(re.findall(r"\d+", n)[0]))
         for n in names:
             slide_no = int(re.findall(r"\d+", n)[0])
-            xml = z.read(n).decode("utf-8", "ignore")
-            for p in xml.split("</a:p>"):
-                t = _xml_text(p, "a:t")
-                if t.strip():
-                    out.append((slide_no, t))   # "line" = slide number
+            root = _read_zip_xml(z, n)
+            for e in root.iter():
+                if _local(e.tag) == "p":
+                    t = _para_text(e)
+                    if t.strip():
+                        out.append((slide_no, t))   # "line" = slide number
     return out
 
 
@@ -85,20 +127,37 @@ def read_xlsx(path: Path):
     with zipfile.ZipFile(path) as z:
         shared = []
         if "xl/sharedStrings.xml" in z.namelist():
-            sx = z.read("xl/sharedStrings.xml").decode("utf-8", "ignore")
-            shared = [_xml_text(si, "t") for si in re.findall(r"<si>(.*?)</si>", sx, re.S)]
+            sx = _read_zip_xml(z, "xl/sharedStrings.xml")
+            shared = [
+                html.unescape("".join(t.text or "" for t in si.iter() if _local(t.tag) == "t"))
+                for si in sx.iter()
+                if _local(si.tag) == "si"
+            ]
         for name in sorted(n for n in z.namelist() if re.match(r"xl/worksheets/sheet\d+\.xml$", n)):
-            sx = z.read(name).decode("utf-8", "ignore")
-            for row in re.findall(r"<row [^>]*r=\"(\d+)\"[^>]*>(.*?)</row>", sx, re.S):
+            sheet = _read_zip_xml(z, name)
+            for row in sheet.iter():
+                if _local(row.tag) != "row":
+                    continue
+                row_no = int(row.attrib.get("r", "0") or 0)
                 cells = []
-                for attrs, inner in re.findall(r"<c ([^>]*)>(.*?)</c>", row[1], re.S):
-                    v = re.search(r"<v>(.*?)</v>", inner, re.S)
-                    if not v:
+                for cell in row:
+                    if _local(cell.tag) != "c":
                         continue
-                    val = shared[int(v.group(1))] if 't="s"' in attrs and int(v.group(1)) < len(shared) else v.group(1)
-                    cells.append(html.unescape(val))
+                    ctype = cell.attrib.get("t", "")
+                    val = None
+                    if ctype == "inlineStr":
+                        val = "".join(t.text or "" for t in cell.iter() if _local(t.tag) == "t")
+                    else:
+                        v_el = next((ch for ch in cell if _local(ch.tag) == "v"), None)
+                        if v_el is not None and v_el.text is not None:
+                            if ctype == "s" and v_el.text.isdigit() and int(v_el.text) < len(shared):
+                                val = shared[int(v_el.text)]
+                            else:
+                                val = v_el.text
+                    if val is not None and val != "":
+                        cells.append(html.unescape(val))
                 if cells:
-                    out.append((int(row[0]), " | ".join(cells)))
+                    out.append((row_no, " | ".join(cells)))
     return out
 
 
@@ -107,6 +166,9 @@ def read_pdf(path: Path):
     if not exe:
         return None
     res = subprocess.run([exe, "-layout", str(path), "-"], capture_output=True, text=True, timeout=120)
+    if res.returncode != 0:
+        print(f"  [skip] {path.name}: pdftotext exited {res.returncode}", file=sys.stderr)
+        return None
     return [(i + 1, t) for i, t in enumerate(res.stdout.splitlines()) if t.strip()]
 
 
@@ -127,7 +189,7 @@ def read_any(path: Path):
             return read_xlsx(path)
         if ext == ".pdf":
             return read_pdf(path)
-    except (OSError, zipfile.BadZipFile, KeyError, subprocess.SubprocessError) as exc:
+    except (OSError, zipfile.BadZipFile, KeyError, ValueError, ET.ParseError, subprocess.SubprocessError) as exc:
         print(f"  [skip] {path.name}: {exc}", file=sys.stderr)
     return None
 
@@ -137,7 +199,10 @@ def collect_files(target: Path):
         return [target]
     files = []
     for p in sorted(target.rglob("*")):
-        if not p.is_file() or any(part in SKIP_DIRS for part in p.relative_to(target).parts[:-1]):
+        if not p.is_file():
+            continue
+        rel_dirs = p.relative_to(target).parts[:-1]
+        if any(part in SKIP_DIRS or part.startswith(".") for part in rel_dirs):
             continue
         if p.name.upper().startswith("URS-") or p.name.lower().endswith("evidence.json") or p.stat().st_size > MAX_BYTES:
             continue                      # never re-scan our own output, never choke on huge files
@@ -154,8 +219,9 @@ def scan(target: Path):
     def add(kind, file, line, text, terms):
         nonlocal counter
         counter += 1
+        redacted = _redact_secrets(re.sub(r"\s+", " ", text).strip())[:240]
         evidence.append({"id": f"E-{counter:03d}", "kind": kind, "file": file, "line": line,
-                         "text": re.sub(r"\s+", " ", text).strip()[:240], "terms": terms})
+                         "text": redacted, "terms": terms})
 
     base = target if target.is_dir() else target.parent
     for f in collect_files(target):

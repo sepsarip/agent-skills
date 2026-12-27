@@ -236,6 +236,33 @@ class Scanner(unittest.TestCase):
         ev = [{"id": "E-001", "kind": "metric", "terms": ["99.9%"]}, {"id": "E-002", "kind": "metric", "terms": ["99.5%"]}]
         self.assertEqual(len(self.sc.find_conflicts(ev)), 1)
 
+    def test_xlsx_inlinestr_dotdirs_and_secret_redaction(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / ".agents" / "skills").mkdir(parents=True)
+            (d / ".agents" / "skills" / "SKILL.md").write_text("Admin must approve within 5 minutes.")
+            (d / "config.txt").write_text("admin must rotate token api_key=supersecretvalue123")
+            with zipfile.ZipFile(d / "sheet.xlsx", "w") as z:
+                z.writestr(
+                    "xl/worksheets/sheet1.xml",
+                    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                    '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Cashier must finish in 10 seconds</t></is></c></row></sheetData>'
+                    '</worksheet>',
+                )
+            ev, _ = self.sc.scan(d)
+            files = {e["file"] for e in ev}
+            self.assertNotIn(str(Path(".agents") / "skills" / "SKILL.md"), files)
+            self.assertIn("sheet.xlsx", files)
+            self.assertTrue(any("10 seconds" in e["terms"] for e in ev))
+            joined = json.dumps(ev)
+            self.assertNotIn("supersecretvalue123", joined)
+            self.assertIn("[REDACTED]", joined)
+
+    def test_placeholder_rule_flags_leftover_template_token(self):
+        issues = urs_lib.lint(urs_lib.parse_doc(EXAMPLE.replace("Payments arrive by bank transfer.", "Contact <Role> before <YYYY-MM-DD>.")))
+        self.assertTrue(any(i.code == "PLACEHOLDER" for i in issues), issues)
+
 
 class Renderer(unittest.TestCase):
     def render(self, text):

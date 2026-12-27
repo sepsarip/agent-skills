@@ -47,7 +47,7 @@ def main() -> int:
             print(f"{k:34} {v}")
         return 0
     if not a.path:
-        ap.print_usage()
+        ap.print_usage(sys.stderr)
         return 2
     p = Path(a.path)
     if not p.is_file():
