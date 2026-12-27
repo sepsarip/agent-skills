@@ -25,16 +25,20 @@ This skill produces engineering and technical findings, not formal legal conclus
 Copy and track progress using this checklist:
 
 ```markdown
-- [ ] Step 0: Establish context and distribution model
-- [ ] Step 1: Scan repository manifests, lockfiles, and assets (`scripts/scan_licenses.py`)
+- [ ] Step 0: Pre-flight check (`python3 --version`) & establish context/distribution model
+- [ ] Step 1: Scan repository manifests, lockfiles, and assets (`$SKILL_DIR/scripts/scan_licenses.py`)
 - [ ] Step 2: Determine licenses, confidence ratings, and normalize SPDX
 - [ ] Step 3: Assess compatibility against project distribution model
 - [ ] Step 4: Check obligations and attribution status
 - [ ] Step 5: Draft remediation recommendations and generate report (`assets/report-template.md`)
-- [ ] Step 6: Verify report structure and schema gate (`scripts/validate_report.py`)
+- [ ] Step 6: Verify report structure and schema gate (`$SKILL_DIR/scripts/validate_report.py`)
 ```
 
-### Step 0: Establish context
+> Resolve `SKILL_DIR` once to the folder containing this `SKILL.md` so commands work from any target repository root.
+
+### Step 0: Pre-flight check & establish context
+
+Verify `python3 --version` is 3.8+ (standard library only, offline-first).
 
 The same dependency can be completely permissible in an internal tool and a critical blocker in a distributed binary, so the audit verdict depends strictly on context. First infer what you can from repository artifacts (`LICENSE`, `package.json`/`pyproject.toml` license fields, README, Dockerfile, app-store configs). Then ask the user, in a single batch, only for what you could not reliably infer:
 
@@ -53,7 +57,7 @@ The same dependency can be completely permissible in an internal tool and a crit
 Run the bundled scanner from the repository root to deterministically inventory manifests, lockfiles, and non-package digital assets:
 
 ```bash
-python3 scripts/scan_licenses.py . --format json
+python3 "$SKILL_DIR/scripts/scan_licenses.py" . --format json
 ```
 
 The script extracts declared components across npm, Python, PHP, Rust, Go, and identifies digital media (fonts, icons, license texts).

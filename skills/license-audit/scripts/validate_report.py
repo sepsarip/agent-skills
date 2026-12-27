@@ -2,14 +2,18 @@
 """validate_report.py - Validates LICENSE-AUDIT.md reports against schema and quality standards.
 
 Checks required sections, inventory table structure, valid SPDX confidence ratings,
-severity values, and absence of ungrounded or empty placeholders.
+severity values, and absence of unreplaced template placeholders.
 Uses Python 3 standard library only.
 """
 
+from __future__ import annotations
+
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
+from typing import List, Tuple
 
 REQUIRED_SECTIONS = [
     "Summary",
@@ -33,27 +37,50 @@ REQUIRED_INVENTORY_COLUMNS = [
     "confidence",
     "evidence",
 ]
+TEMPLATE_PLACEHOLDER_RE = re.compile(
+    r"\[(?:e\.g\.|TODO|INSERT|REPLACE|sample-|example-|Ready to ship\s*\||component-name|X|\d+\.\d+\.\d+|"
+    r"Verified|Declared|Unverified|Unknown|Blocker|High|Medium|Low|Info)[^\]]*\]",
+    re.IGNORECASE,
+)
 
 
-def validate_report(report_path: Path) -> tuple:
-    """Validate a Markdown license audit report against the schema.
+def _strip_code_and_comments(text: str) -> str:
+    """Remove HTML comments and fenced code blocks before structural/placeholder checks."""
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+    out: List[str] = []
+    in_fence = False
+    for line in text.splitlines():
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if not in_fence:
+            out.append(line)
+    return "\n".join(out)
 
-    Returns:
-        (is_valid: bool, errors: list[str], warnings: list[str])
-    """
-    errors = []
-    warnings = []
+
+def _split_row(line: str) -> List[str]:
+    inner = line.strip()
+    if inner.startswith("|"):
+        inner = inner[1:]
+    if inner.endswith("|") and not inner.endswith(r"\|"):
+        inner = inner[:-1]
+    return [c.strip().replace(r"\|", "|") for c in re.split(r"(?<!\\)\|", inner)]
+
+
+def validate_report(report_path: Path) -> Tuple[bool, List[str], List[str]]:
+    """Validate a Markdown license audit report against the schema."""
+    errors: List[str] = []
+    warnings: List[str] = []
 
     if not report_path.exists():
         return False, [f"Report file not found: {report_path}"], []
 
     try:
-        with open(report_path, "r", encoding="utf-8") as f:
-            lines = f.readlines()
-    except Exception as e:
+        raw_content = report_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
         return False, [f"Failed to read report file: {e}"], []
 
-    content = "".join(lines)
+    content = _strip_code_and_comments(raw_content)
 
     # 1. Check title
     title_m = re.search(r"^#\s+(.+)$", content, re.MULTILINE)
@@ -70,7 +97,6 @@ def validate_report(report_path: Path) -> tuple:
         if req.lower() not in normalized_h2:
             errors.append(f"Missing required section: '## {req}'")
 
-    # Check section order
     last_idx = -1
     for req in REQUIRED_SECTIONS:
         req_lower = req.lower()
@@ -83,73 +109,66 @@ def validate_report(report_path: Path) -> tuple:
     # 3. Check Inventory table columns and data rows
     inventory_m = re.search(r"^##\s+Inventory\s*\n(.*?)(?=\n##|\Z)", content, re.DOTALL | re.MULTILINE | re.IGNORECASE)
     if inventory_m:
-        inv_text = inventory_m.group(1)
-        table_lines = [l.strip() for l in inv_text.splitlines() if l.strip().startswith("|")]
-
+        table_lines = [l.strip() for l in inventory_m.group(1).splitlines() if l.strip().startswith("|")]
         if len(table_lines) < 2:
             errors.append("Inventory section missing markdown table (expected header and rows).")
         else:
-            # Check header columns
-            header_cells = [c.strip().lower() for c in table_lines[0].split("|")[1:-1]]
+            header_cells = [c.lower() for c in _split_row(table_lines[0])]
             for req_col in REQUIRED_INVENTORY_COLUMNS:
                 if not any(req_col in c for c in header_cells):
                     errors.append(f"Inventory table missing required column header: '{req_col}'")
 
-            # Find confidence column index
-            conf_idx = -1
-            for i, c in enumerate(header_cells):
-                if "confidence" in c:
-                    conf_idx = i
-                    break
-
-            # Validate rows
+            conf_idx = next((i for i, c in enumerate(header_cells) if "confidence" in c), -1)
             for row_num, row_line in enumerate(table_lines[2:], start=3):
-                cells = [c.strip() for c in row_line.split("|")[1:-1]]
+                cells = _split_row(row_line)
                 if len(cells) < len(header_cells):
                     warnings.append(f"Inventory table row {row_num} has fewer columns ({len(cells)}) than header ({len(header_cells)}).")
-
                 if conf_idx != -1 and conf_idx < len(cells):
-                    raw_conf = cells[conf_idx].strip().strip("`*[]_").lower()
-                    if raw_conf and raw_conf not in VALID_CONFIDENCE:
-                        errors.append(
-                            f"Inventory row {row_num}: Invalid confidence '{cells[conf_idx]}'. "
-                            f"Must be one of: Verified, Declared, Unverified, Unknown."
-                        )
+                    raw_cell = cells[conf_idx].strip()
+                    if raw_cell.startswith("[") and raw_cell.endswith("]"):
+                        errors.append(f"Inventory row {row_num}: Unreplaced template placeholder '{raw_cell}'.")
+                    else:
+                        raw_conf = raw_cell.strip("`*_").lower()
+                        if raw_conf and raw_conf not in VALID_CONFIDENCE:
+                            errors.append(
+                                f"Inventory row {row_num}: Invalid confidence '{raw_cell}'. "
+                                f"Must be one of: Verified, Declared, Unverified, Unknown."
+                            )
 
     # 4. Check Findings table and severity ratings
     findings_m = re.search(r"^##\s+Findings\s*\n(.*?)(?=\n##|\Z)", content, re.DOTALL | re.MULTILINE | re.IGNORECASE)
     if findings_m:
-        find_text = findings_m.group(1)
-        table_lines = [l.strip() for l in find_text.splitlines() if l.strip().startswith("|")]
+        table_lines = [l.strip() for l in findings_m.group(1).splitlines() if l.strip().startswith("|")]
         if len(table_lines) >= 3:
-            header_cells = [c.strip().lower() for c in table_lines[0].split("|")[1:-1]]
-            sev_idx = -1
-            for i, c in enumerate(header_cells):
-                if "severity" in c:
-                    sev_idx = i
-                    break
-
+            header_cells = [c.lower() for c in _split_row(table_lines[0])]
+            sev_idx = next((i for i, c in enumerate(header_cells) if "severity" in c), -1)
             if sev_idx != -1:
                 for row_num, row_line in enumerate(table_lines[2:], start=3):
-                    cells = [c.strip() for c in row_line.split("|")[1:-1]]
+                    cells = _split_row(row_line)
                     if sev_idx < len(cells):
-                        raw_sev = cells[sev_idx].strip().strip("`*[]_").lower()
-                        if raw_sev and raw_sev not in VALID_SEVERITY:
-                            errors.append(
-                                f"Findings row {row_num}: Invalid severity '{cells[sev_idx]}'. "
-                                f"Must be one of: Blocker, High, Medium, Low, Info."
-                            )
+                        raw_cell = cells[sev_idx].strip()
+                        if raw_cell.startswith("[") and raw_cell.endswith("]"):
+                            errors.append(f"Findings row {row_num}: Unreplaced template placeholder '{raw_cell}'.")
+                        else:
+                            raw_sev = raw_cell.strip("`*_").lower()
+                            if raw_sev and raw_sev not in VALID_SEVERITY:
+                                errors.append(
+                                    f"Findings row {row_num}: Invalid severity '{raw_cell}'. "
+                                    f"Must be one of: Blocker, High, Medium, Low, Info."
+                                )
 
-    # 5. Check for unreplaced template placeholders
-    placeholder_matches = re.findall(r"\[(e\.g\.|TODO|INSERT|REPLACE|sample-|example-)[^\]]*\]", content, re.IGNORECASE)
+    # 5. Check for unreplaced template placeholders anywhere outside code/comments
+    placeholder_matches = TEMPLATE_PLACEHOLDER_RE.findall(content)
     if placeholder_matches:
-        warnings.append(f"Found {len(placeholder_matches)} unreplaced template placeholder(s), e.g. {placeholder_matches[:3]}")
+        errors.append(
+            f"Found {len(placeholder_matches)} unreplaced template placeholder(s), e.g. {placeholder_matches[:3]}"
+        )
 
     is_valid = len(errors) == 0
     return is_valid, errors, warnings
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(
         description="Validate a LICENSE-AUDIT.md report against structure, schema, and confidence rules."
     )
@@ -164,20 +183,36 @@ def main():
         action="store_true",
         help="Treat warnings as errors.",
     )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Emit validation result as JSON.",
+    )
 
     args = parser.parse_args()
     report_path = Path(args.report)
 
+    if not report_path.exists():
+        msg = f"Report file not found: {report_path}"
+        if args.json:
+            print(json.dumps({"valid": False, "errors": [msg], "warnings": []}, indent=2))
+        else:
+            print(f"[ERROR] {msg}", file=sys.stderr)
+        sys.exit(2)
+
     is_valid, errors, warnings = validate_report(report_path)
+    passed = is_valid and not (args.strict and warnings)
+
+    if args.json:
+        print(json.dumps({"valid": passed, "errors": errors, "warnings": warnings}, indent=2))
+        sys.exit(0 if passed else 1)
 
     for w in warnings:
         print(f"[WARN] {w}", file=sys.stderr)
-
     if errors:
         for e in errors:
             print(f"[ERROR] {e}", file=sys.stderr)
-
-    if not is_valid or (args.strict and warnings):
+    if not passed:
         print(f"\n[FAIL] Validation failed with {len(errors)} error(s) and {len(warnings)} warning(s).", file=sys.stderr)
         sys.exit(1)
 
@@ -187,4 +222,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

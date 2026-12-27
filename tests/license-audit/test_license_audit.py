@@ -88,10 +88,10 @@ classifiers = [
     "Classifier :: License :: OSI Approved :: MIT License",
     "Classifier :: License :: OSI Approved :: Apache Software License",
 ]
-
-[project.dependencies]
-requests = ">=2.28.0"
-click = "^8.1.0"
+dependencies = [
+    "requests>=2.28.0",
+    "click>=8.1.0",
+]
 """,
             encoding="utf-8",
         )
@@ -102,6 +102,25 @@ click = "^8.1.0"
         comp_names = [c["name"] for c in res["components"]]
         self.assertIn("requests", comp_names)
         self.assertIn("click", comp_names)
+
+    def test_parse_go_mod_and_requirements_and_malformed_json(self):
+        go_mod = self.test_path / "go.mod"
+        go_mod.write_text(
+            "module example.com/app\n\ngo 1.22\n\nrequire (\n\tgithub.com/gin-gonic/gin v1.9.1\n)\n",
+            encoding="utf-8",
+        )
+        reqs = self.test_path / "requirements.txt"
+        reqs.write_text("# comment\nhttpx>=0.27.0\n-r base.txt\n", encoding="utf-8")
+        (self.test_path / "package-lock.json").write_text("{not valid json", encoding="utf-8")
+        (self.test_path / "icon.svg").write_text("<svg></svg>", encoding="utf-8")
+
+        res = scan_licenses.scan_workspace(self.test_path)
+        names = {c["name"] for c in res["components"]}
+        self.assertIn("github.com/gin-gonic/gin", names)
+        self.assertIn("httpx", names)
+        self.assertEqual(len(res["errors"]), 1)
+        self.assertTrue(all(c.get("name") is not None for c in res["components"]))
+        self.assertTrue(any(a["type"] == "icon" for a in res["assets"]))
 
     def test_parse_composer_lock(self):
         composer_file = self.test_path / "composer.lock"
@@ -291,6 +310,12 @@ None.
         is_valid, errors, warnings = validate_report.validate_report(report_file)
         self.assertFalse(is_valid)
         self.assertTrue(any("Invalid severity" in e for e in errors))
+
+    def test_validate_rejects_unfilled_template(self):
+        tpl = Path(__file__).resolve().parents[2] / "skills" / "license-audit" / "assets" / "report-template.md"
+        is_valid, errors, _ = validate_report.validate_report(tpl)
+        self.assertFalse(is_valid)
+        self.assertTrue(any("placeholder" in e.lower() for e in errors), errors)
 
 
 if __name__ == "__main__":

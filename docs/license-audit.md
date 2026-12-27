@@ -4,6 +4,18 @@
 
 ---
 
+## 📦 Installation
+
+```bash
+npx skills add sepsarip/agent-skills --skill license-audit
+```
+
+## 💬 Usage Example
+
+> *"Audit the third-party licenses in this repository and prepare a compliance report."*
+
+---
+
 ## 📌 Overview
 
 Open source dependencies, third-party fonts, icon sets, and downloaded assets power modern applications, but they also bring legal obligations and distribution risks. Using a component with a restrictive copyleft license (like GPL or AGPL) in a proprietary closed-source SaaS or distributed binary can create critical intellectual property exposure.
