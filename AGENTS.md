@@ -24,6 +24,7 @@ agent-skills/
 ├── .github/
 │   ├── ISSUE_TEMPLATE/        # bug_report.yml & feature_request.yml (skill dropdowns)
 │   ├── PULL_REQUEST_TEMPLATE.md
+│   ├── dependabot.yml         # Automated pip & GitHub Actions dependency updates
 │   └── workflows/ci.yml       # Contract validation & test suite CI
 ├── docs/<skill-name>.md       # Human-facing guide per skill
 ├── scripts/validate_skills.py # Frontmatter, hygiene, README/docs/tests & template validator
