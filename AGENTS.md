@@ -57,7 +57,7 @@ metadata:
 | Field | Required | Rules |
 |---|---|---|
 | `name` | Yes | 1–64 chars, `^[a-z0-9]+(-[a-z0-9]+)*$`. Must exactly match `skills/<name>/`. |
-| `description` | Yes | Non-empty, 1–1024 chars spec max. Target `50–100` tokens (`--strict` warns `> 350` chars; hard ceiling `850` chars). Use imperative trigger phrasing; keep runtime lists in `compatibility` and implementation details in the body. |
+| `description` | Yes | Non-empty, 1–1024 chars spec max. Target `50–100` tokens (`--strict` warns `> 100` tokens; hard ceiling `200` tokens / `1024` chars via `cl100k_base`). Use imperative trigger phrasing; keep runtime lists in `compatibility` and implementation details in the body. |
 | `license` | No | Default `MIT`. |
 | `compatibility` | No | 1–500 chars; runtime versions, required system binaries, sandbox/network needs. |
 | `metadata` | Yes* | String key-value map. Required in this repo for quoted SemVer `version: "X.Y.Z"`. Top-level `version:` is forbidden. |
@@ -85,20 +85,27 @@ metadata:
 Every published skill requires tests under `tests/<skill-name>/` (enforced by `scripts/validate_skills.py`).
 
 ```bash
+# 0. One-time validator venv setup (installs tiktoken from requirements.txt)
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+
 # 1. Validate all SKILL.md contracts, package hygiene, README/docs/tests & issue templates
-python3 scripts/validate_skills.py --strict
+.venv/bin/python scripts/validate_skills.py --strict
 
 # 2. Run tests for a single skill (Python unittest or Node.js test runner)
 python3 -m unittest discover -s tests/<skill-name> -v
 node --test tests/<skill-name>/*.mjs
 
 # 3. Run the validator's own test suite
-python3 -m unittest discover -s tests/validate-skills -v
+.venv/bin/python -m unittest discover -s tests/validate-skills -v
 
 # 4. Run all Python test suites (mirrors CI)
 for d in tests/*/; do
   if compgen -G "${d}test*.py" > /dev/null; then
-    python3 -m unittest discover -s "$d" -v
+    if [ "$d" = "tests/validate-skills/" ]; then
+      .venv/bin/python -m unittest discover -s "$d" -v
+    else
+      python3 -m unittest discover -s "$d" -v
+    fi
   fi
 done
 ```
@@ -112,4 +119,4 @@ When adding or updating a skill, keep these in sync:
 - [ ] `docs/<skill-name>.md`: human-facing guide (install, prerequisites, usage).
 - [ ] `README.md`: **Available Skills** table row (matching `` `X.Y.Z` `` version and `[Guide](docs/<skill-name>.md)`), install command, and usage prompt example.
 - [ ] `.github/ISSUE_TEMPLATE/bug_report.yml` & `feature_request.yml`: add `<skill-name>` to the skill dropdown options.
-- [ ] Commits & PRs: use Conventional Commits, link the issue (`Closes #<id>`), and pass `python3 scripts/validate_skills.py --strict` plus relevant tests.
+- [ ] Commits & PRs: use Conventional Commits, link the issue (`Closes #<id>`), and pass `.venv/bin/python scripts/validate_skills.py --strict` plus relevant tests.

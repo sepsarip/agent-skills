@@ -1,6 +1,6 @@
 ---
 name: user-manual-generator
-description: Generate end-user manual books (user guides / panduan pengguna) for web and desktop apps in Markdown (.md), Word (.docx), and PDF (.pdf) with annotated screenshots and TOC.
+description: Generate end-user manual books (user guides / panduan pengguna) for web and desktop apps in Markdown (.md), Word (.docx), and PDF (.pdf) with annotated screenshots and TOC. Use for app documentation, user guides, or walkthrough manuals.
 license: MIT
 compatibility: Requires Python 3.9+ stdlib for .md and .docx generation; Pillow or PyCairo (cairo) for annotations; playwright or Browser MCP for live captures; LibreOffice + (pypdf or pdftotext) for automated 2-pass PDF page resolution and official PDF export.
 metadata:

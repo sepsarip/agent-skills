@@ -3,11 +3,15 @@
 
 from __future__ import annotations
 
+import builtins
 import importlib.util
+import io
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 from typing import List
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "validate_skills.py"
 spec = importlib.util.spec_from_file_location("validate_skills", SCRIPT)
@@ -80,15 +84,63 @@ class TestValidateSkills(unittest.TestCase):
             self.assertEqual(vs.validate_repo(root), 1)
 
     def test_description_budget_warn_and_error(self) -> None:
+        warn_desc = "token " * 110
+        warn_tokens = vs.count_tokens(warn_desc.strip())
+        self.assertGreater(warn_tokens, vs.WARN_DESC_TOKENS)
+        self.assertLessEqual(warn_tokens, vs.ERROR_DESC_TOKENS)
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            _create_min_repo(root, description="a" * 400)
+            _create_min_repo(root, description=warn_desc.strip())
             self.assertEqual(vs.validate_repo(root, strict=False), 0)
             self.assertEqual(vs.validate_repo(root, strict=True), 1)
+
+        err_desc = "x " * 210
+        self.assertLessEqual(len(err_desc.strip()), vs.MAX_DESC_LEN)
+        self.assertGreater(vs.count_tokens(err_desc.strip()), vs.ERROR_DESC_TOKENS)
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            _create_min_repo(root, description="a" * 860)
-            self.assertEqual(vs.validate_repo(root, strict=False), 1)
+            _create_min_repo(root, description=err_desc.strip())
+            stderr = io.StringIO()
+            with redirect_stderr(stderr):
+                rc = vs.validate_repo(root, strict=False)
+            self.assertEqual(rc, 1)
+            self.assertIn("exceeds Level 1 ceiling", stderr.getvalue())
+
+        long_chars = "a" * 1025
+        self.assertLessEqual(vs.count_tokens(long_chars), vs.ERROR_DESC_TOKENS)
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            _create_min_repo(root, description=long_chars)
+            stderr = io.StringIO()
+            with redirect_stderr(stderr):
+                rc = vs.validate_repo(root, strict=False)
+            self.assertEqual(rc, 1)
+            self.assertIn("exceeds 1024 chars", stderr.getvalue())
+
+    def test_count_tokens_handles_special_tokens(self) -> None:
+        self.assertGreater(vs.count_tokens("hello <|endoftext|> world"), 0)
+
+    def test_missing_tiktoken_fails_fast(self) -> None:
+        real_import = builtins.__import__
+
+        def fake_import(name, globals=None, locals=None, fromlist=(), level=0):
+            if name == "tiktoken":
+                raise ImportError("No module named 'tiktoken'")
+            return real_import(name, globals, locals, fromlist, level)
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            _create_min_repo(root)
+            stderr = io.StringIO()
+            vs._get_encoding.cache_clear()
+            try:
+                with mock.patch("builtins.__import__", side_effect=fake_import):
+                    with redirect_stderr(stderr):
+                        rc = vs.validate_repo(root)
+            finally:
+                vs._get_encoding.cache_clear()
+            self.assertEqual(rc, 1)
+            self.assertIn("tiktoken is required", stderr.getvalue())
 
     def test_compatibility_max_len_fails(self) -> None:
         with tempfile.TemporaryDirectory() as d:

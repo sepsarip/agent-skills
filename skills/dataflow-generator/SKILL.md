@@ -1,6 +1,6 @@
 ---
 name: dataflow-generator
-description: Generates verified Data Flow Diagram (DFD) specs (Level 0, Level 1, Data Dictionary, CRUD matrix, trust boundaries, STRIDE threat model, traceability) as Markdown and HTML. Use for DFD, data flow, context diagram, URS/PRD/requirements to architecture or security model. Not for ER, UML sequence/class, or network topology.
+description: Generate verified Data Flow Diagram (DFD) specs (Level 0, Level 1, Data Dictionary, CRUD matrix, trust boundaries, STRIDE threat model, traceability) as Markdown and HTML. Use for DFD, data flow, context diagram, URS/PRD/requirements to architecture or security model. Not for ER, UML sequence/class, or network topology.
 license: MIT
 compatibility: Python 3.8+ (standard library only). The HTML dashboard loads Mermaid from a CDN; offline it falls back to diagram source.
 metadata:
