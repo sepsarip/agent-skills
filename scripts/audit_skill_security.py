@@ -357,6 +357,12 @@ def _check_prompt_overrides(skill: str, rel: str, text: str, findings: List[Find
             )
 
 
+def _is_prohibition(line: str) -> bool:
+    """Return True if line expresses a prohibition, ignoring Markdown emphasis."""
+    normalized = re.sub(r"[*_]+", "", line)
+    return bool(PROHIBITION_RE.search(normalized))
+
+
 def _check_imperative_fetch(skill: str, rel: str, text: str, findings: List[Finding]) -> None:
     _, body, offset = _strip_frontmatter(text)
     in_fence = False
@@ -366,7 +372,7 @@ def _check_imperative_fetch(skill: str, rel: str, text: str, findings: List[Find
             continue
         if in_fence:
             continue
-        if PROHIBITION_RE.search(line):
+        if _is_prohibition(line):
             continue
         if IMPERATIVE_FETCH_RE.search(line):
             findings.append(
@@ -383,7 +389,7 @@ def _check_imperative_fetch(skill: str, rel: str, text: str, findings: List[Find
 
 def _check_unpinned_exec(skill: str, rel: str, text: str, findings: List[Finding]) -> None:
     for line_no, line in enumerate(text.splitlines(), start=1):
-        is_prohibition = bool(PROHIBITION_RE.search(line))
+        is_prohibition = _is_prohibition(line)
         if not is_prohibition and NPX_YES_RE.search(line):
             findings.append(
                 Finding(
@@ -432,7 +438,7 @@ def _check_unpinned_exec(skill: str, rel: str, text: str, findings: List[Finding
 
 def _check_priv_host(skill: str, rel: str, text: str, findings: List[Finding]) -> None:
     for line_no, line in enumerate(text.splitlines(), start=1):
-        if PROHIBITION_RE.search(line):
+        if _is_prohibition(line):
             continue
         if SUDO_INSTALL_RE.search(line):
             findings.append(

@@ -190,6 +190,19 @@ class TestAuditSkillSecurityRules(unittest.TestCase):
             self.assertEqual(len(findings), 4)
             self.assertTrue(all(f.severity == "WARN" for f in findings))
 
+    def test_07_sec_unpinned_exec_skips_markdown_bold_prohibition(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            _make_skill(
+                root,
+                body=(
+                    "Do **not** run `npx -y playwright install` first.\n"
+                    "Do _not_ run `npx foo@latest` either.\n"
+                ),
+            )
+            findings = [f for f in self._run_skill(root) if f.rule == "SEC-UNPINNED-EXEC"]
+            self.assertEqual(findings, [])
+
     def test_08_sec_priv_host_skips_prohibitions(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
