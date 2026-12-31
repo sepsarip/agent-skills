@@ -135,7 +135,7 @@ node --test --test-timeout=120000 tests/record-web-demo/test_harness.mjs
 | Requirement | Purpose | Notes |
 |---|---|---|
 | **Node.js 18+** | Harness & runner runtime | Uses Node built-ins only (zero external npm deps required by harness) |
-| **Any Browser + Driver** | Headless page capture | Reuses installed Playwright, Puppeteer, or zero-dep Native CDP with Chrome/Edge/Brave/Chromium |
+| **Any Browser + Driver** | Headless page capture | Reuses installed Playwright, Puppeteer, or zero-dep Native CDP with Chrome/Edge/Brave/Chromium. Native CDP keeps sandboxing enabled by default; set `DEMO_NO_SANDBOX=1` in containerized environments if needed (auto-enabled when running as root). |
 | **FFmpeg** | MP4, GIF, speed ramping, & CDP encoding | Uses `PATH` or Playwright-cached `ffmpeg`; optional if only Playwright `.webm` is needed |
 
 ---

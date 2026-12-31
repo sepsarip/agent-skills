@@ -1,13 +1,23 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+
 /**
  * Minimal RFC 6455 WebSocket client with FIN/continuation frame reassembly
  * and close/error propagation.
  */
 export function openWsClient(wsUrl) {
   return new Promise((resolve, reject) => {
-    const u = new URL(wsUrl);
+    let u;
+    try {
+      u = new URL(wsUrl);
+    } catch (err) {
+      return reject(new Error(`Invalid WebSocket URL: ${wsUrl}`));
+    }
+    if (!LOOPBACK_HOSTS.has(u.hostname.toLowerCase())) {
+      return reject(new Error(`Refusing non-loopback CDP WebSocket host: ${u.hostname}`));
+    }
     const key = crypto.randomBytes(16).toString('base64');
     const req = http.request({
       host: u.hostname,
