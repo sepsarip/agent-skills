@@ -11,7 +11,7 @@ npx skills add sepsarip/agent-skills --skill meeting-to-action-plan
 ## Prerequisites
 
 - **Runtime (transcripts)**: Python 3.8+ (standard library only, zero `pip` dependencies).
-- **Optional (audio/video media)**: `ffmpeg` + `ffprobe`, and a local speech-to-text engine (`faster-whisper`, `openai-whisper`, `whisper.cpp`, or custom CLI via `--backend command`). See [`references/input-formats-and-media.md`](../skills/meeting-to-action-plan/references/input-formats-and-media.md).
+- **Optional (audio/video media)**: `ffmpeg` + `ffprobe`, and a local speech-to-text engine (`faster-whisper` / `openai-whisper` installed in an isolated venv such as `.venv-stt/bin/pip`, `whisper.cpp`, or custom CLI via `--backend command`). Diarization reads its Hugging Face token from the environment via `--hf-token-env` (default `HF_TOKEN`), and cloud `--api-base` requires `https://` for non-loopback hosts. See [`references/input-formats-and-media.md`](../skills/meeting-to-action-plan/references/input-formats-and-media.md).
 
 ## Overview
 
