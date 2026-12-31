@@ -25,7 +25,7 @@ A collection of modular skills for AI coding agents.
 | [`pitch-deck-generator`](skills/pitch-deck-generator/SKILL.md) | `0.2.0` | Python 3.8+ (stdlib), optional Marp CLI | Transforms raw startup ideas, PRDs, or repositories into investor-ready 10-12 slide pitch decks (Marp Markdown and interactive HTML) grounded in VC benchmarks. | [Guide](docs/pitch-deck-generator.md) |
 | [`record-web-demo`](skills/record-web-demo/SKILL.md) | `0.3.0` | Node.js 18+ (Playwright, Puppeteer, or Chromium + ffmpeg) | Automates recording web application UI walkthroughs into MP4, WebM, or GIF using installed browser runtimes/binaries with dynamic vector cursors, click ripples, speed ramping, optional auto-zoom, and step narration. | [Guide](docs/record-web-demo.md) |
 | [`urs-generator`](skills/urs-generator/SKILL.md) | `0.2.0` | Python 3.8+ (stdlib), optional pdftotext | Generates User Requirement Specification (URS) documents conforming to ISO/IEC/IEEE 29148, EARS, and the QUS Framework with deterministic linter validation, shipping as Markdown and interactive HTML. | [Guide](docs/urs-generator.md) |
-| [`user-manual-generator`](skills/user-manual-generator/SKILL.md) | `0.3.0` | Python 3.9+ (stdlib) | Generates publication-ready end-user manuals (.md, .docx, .pdf) with clickable Table of Contents, standard A4 layout, high-DPI screenshots, collision-free arrows, and feature gap analysis. | [Guide](docs/user-manual-generator.md) |
+| [`user-manual-generator`](skills/user-manual-generator/SKILL.md) | `0.3.1` | Python 3.9+ (stdlib) | Generates publication-ready end-user manuals (.md, .docx, .pdf) with clickable Table of Contents, standard A4 layout, high-DPI screenshots, collision-free arrows, and feature gap analysis. | [Guide](docs/user-manual-generator.md) |
 
 ---
 

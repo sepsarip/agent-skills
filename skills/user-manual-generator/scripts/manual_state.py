@@ -797,6 +797,11 @@ def cmd_outline_docx(args: argparse.Namespace) -> None:
 
     w_ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
     with zipfile.ZipFile(docx_path, "r") as zf:
+        xml_info = zf.getinfo("word/document.xml")
+        if xml_info.file_size > 20_000_000:
+            raise ValueError(
+                f"Safety Error: document.xml uncompressed size ({xml_info.file_size} bytes) exceeds 20MB limit."
+            )
         root = ET.fromstring(zf.read("word/document.xml"))
     for p in root.iter(f"{{{w_ns}}}p"):
         style_val = ""

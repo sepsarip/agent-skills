@@ -976,6 +976,7 @@ def build_docx_stdlib_oxml(
 
     def _register_image(src_path: str) -> str:
         nonlocal next_img_idx
+        src_path = validate_workspace_path(src_path, must_exist=True)
         ext = os.path.splitext(src_path)[1].lower() or ".png"
         if ext == ".jpg":
             ext = ".jpeg"

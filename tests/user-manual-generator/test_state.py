@@ -397,5 +397,19 @@ class TestState(unittest.TestCase):
         self.assertEqual(resolved, os.path.realpath(nested))
         self.assertFalse(os.path.exists(os.path.dirname(nested)))
 
+    def test_outline_docx_rejects_oversized_document_xml(self):
+        """Verify cmd_outline_docx rejects word/document.xml exceeding 20 MB uncompressed."""
+        import argparse
+        import zipfile
+        from manual_state import cmd_outline_docx
+
+        docx_path = os.path.join(self.tmp_dir, "oversized.docx")
+        with zipfile.ZipFile(docx_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("word/document.xml", b" " * 20_000_001)
+
+        with self.assertRaises(ValueError) as ctx:
+            cmd_outline_docx(argparse.Namespace(input=docx_path))
+        self.assertIn("20MB", str(ctx.exception))
+
 if __name__ == "__main__":
     unittest.main()
