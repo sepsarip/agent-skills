@@ -2,7 +2,7 @@
 name: record-web-demo
 description: Record polished walkthrough demo videos of web apps in MP4, WebM, or GIF for docs, changelogs, and READMEs. Use for web demo recording or capturing UI interactions.
 license: MIT
-compatibility: Requires Node.js 18+. Automatically reuses installed Playwright, Puppeteer, or zero-dependency Chromium CDP with any available Chromium/Chrome/Edge/Brave/Playwright browser; optional ffmpeg (PATH or Playwright cache) for MP4/GIF/CDP encoding.
+compatibility: Requires Node.js 18+. Automatically reuses installed Playwright, Puppeteer, or zero-dependency Chromium CDP with any available Chromium/Chrome/Edge/Brave/Playwright browser; optional ffmpeg (PATH or Playwright cache) for MP4/GIF/CDP encoding. Uses local loopback HTTP/WebSocket for CDP and connects only to the configured target web app URL.
 metadata:
   version: "0.3.1"
 ---
