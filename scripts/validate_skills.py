@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import re
 import sys
 from pathlib import Path
@@ -15,9 +16,15 @@ METADATA_VERSION_RE = re.compile(r'^\s+version:\s*"(\d+\.\d+\.\d+)"\s*$')
 MAX_SKILL_LINES = 500
 MAX_NAME_LEN = 64
 MAX_DESC_LEN = 1024
-WARN_DESC_LEN = 350
-ERROR_DESC_LEN = 850
+TOKEN_ENCODING = "cl100k_base"
+WARN_DESC_TOKENS = 100
+ERROR_DESC_TOKENS = 200
 MAX_COMPAT_LEN = 500
+TIKTOKEN_INSTALL_HINT = (
+    "tiktoken is required to validate SKILL.md token budgets. "
+    "Set up the repo venv: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt, "
+    "then run with .venv/bin/python."
+)
 ALLOWED_FRONTMATTER_KEYS = {
     "name",
     "description",
@@ -33,6 +40,21 @@ REL_REF_RE = re.compile(
 README_ROW_RE = re.compile(
     r"^\|\s*\[`([^`]+)`\]\(skills/([^/]+)/SKILL\.md\)\s*\|\s*`([^`]+)`\s*\|[^|]*\|[^|]*\|\s*\[Guide\]\((docs/[^)]+)\)\s*\|"
 )
+
+
+@functools.lru_cache(maxsize=1)
+def _get_encoding():
+    """Return the cached tiktoken encoding; fail fast if tiktoken is unavailable."""
+    try:
+        import tiktoken
+    except ImportError as exc:
+        raise RuntimeError(TIKTOKEN_INSTALL_HINT) from exc
+    return tiktoken.get_encoding(TOKEN_ENCODING)
+
+
+def count_tokens(text: str) -> int:
+    """Count ordinary tokens in text using the configured tiktoken encoding."""
+    return len(_get_encoding().encode_ordinary(text))
 
 
 def strip_yaml_scalar(raw: str) -> str:
@@ -180,8 +202,8 @@ def _check_skill_references(
 
 def validate_skill_file(
     skill_dir: Path, errors: List[str], warnings: Optional[List[str]] = None
-) -> Optional[Tuple[str, int]]:
-    """Validate a single skills/<name>/SKILL.md file and return (version, lines)."""
+) -> Optional[Tuple[str, int, int]]:
+    """Validate a single skills/<name>/SKILL.md file and return (version, lines, desc_tokens)."""
     warns = warnings if warnings is not None else []
     name = skill_dir.name
     skill_md = skill_dir / "SKILL.md"
@@ -222,20 +244,25 @@ def validate_skill_file(
             errors.append(f"{rel_path}: invalid skill name format {fm_name!r}")
 
     desc = extract_yaml_scalar(fm_lines, "description")
+    desc_tokens = 0
     if not desc:
         errors.append(f"{rel_path}: missing frontmatter 'description'")
-    elif len(desc) > MAX_DESC_LEN:
-        errors.append(
-            f"{rel_path}: description length {len(desc)} exceeds {MAX_DESC_LEN} chars"
-        )
-    elif len(desc) > ERROR_DESC_LEN:
-        errors.append(
-            f"{rel_path}: description length {len(desc)} exceeds Level 1 ceiling ({ERROR_DESC_LEN} chars)"
-        )
-    elif len(desc) > WARN_DESC_LEN:
-        warns.append(
-            f"{rel_path}: description length {len(desc)} exceeds target budget ({WARN_DESC_LEN} chars)"
-        )
+    else:
+        if len(desc) > MAX_DESC_LEN:
+            errors.append(
+                f"{rel_path}: description length {len(desc)} exceeds {MAX_DESC_LEN} chars"
+            )
+        desc_tokens = count_tokens(desc)
+        if desc_tokens > ERROR_DESC_TOKENS:
+            errors.append(
+                f"{rel_path}: description token count {desc_tokens} exceeds Level 1 ceiling "
+                f"({ERROR_DESC_TOKENS} tokens, {TOKEN_ENCODING})"
+            )
+        elif desc_tokens > WARN_DESC_TOKENS:
+            warns.append(
+                f"{rel_path}: description token count {desc_tokens} exceeds target budget "
+                f"({WARN_DESC_TOKENS} tokens, {TOKEN_ENCODING})"
+            )
 
     compat = extract_yaml_scalar(fm_lines, "compatibility")
     if compat and len(compat) > MAX_COMPAT_LEN:
@@ -261,7 +288,7 @@ def validate_skill_file(
         return None
 
     _check_skill_references(skill_dir, body, errors, warns)
-    return version, len(lines)
+    return version, len(lines), desc_tokens
 
 
 def _parse_readme_rows(readme_text: str) -> Dict[str, Tuple[str, str]]:
@@ -307,15 +334,24 @@ def validate_repo(root: Path, strict: bool = False) -> int:
         p for p in skills_dir.iterdir() if p.is_dir() and not p.name.startswith(".")
     )
 
+    try:
+        _get_encoding()
+    except RuntimeError as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+
     versions: Dict[str, str] = {}
     for skill_dir in skill_dirs:
         err_before = len(errors)
         result = validate_skill_file(skill_dir, errors, warnings)
         if result is not None:
-            version, line_count = result
+            version, line_count, desc_tokens = result
             versions[skill_dir.name] = version
             if len(errors) == err_before:
-                print(f"[OK] {skill_dir.name}: v{version} ({line_count} lines)")
+                print(
+                    f"[OK] {skill_dir.name}: v{version} "
+                    f"({line_count} lines, {desc_tokens} desc tokens)"
+                )
 
     readme_path = root / "README.md"
     if not readme_path.is_file():
@@ -379,7 +415,7 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--strict",
         action="store_true",
-        help="Treat warnings (e.g., description budget > 350 chars) as errors.",
+        help="Treat warnings (e.g., description budget > 100 tokens) as errors.",
     )
     return parser.parse_args(argv)
 

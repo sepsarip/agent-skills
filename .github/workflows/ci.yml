@@ -25,8 +25,14 @@ jobs:
             poppler-utils \
             ffmpeg
 
+      - name: Set up validator virtual environment
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -r requirements.txt
+
       - name: Validate SKILL.md contracts and README sync
-        run: python3 scripts/validate_skills.py
+        run: .venv/bin/python scripts/validate_skills.py --strict
 
       - name: Run Python unit tests
         run: |
@@ -35,7 +41,11 @@ jobs:
           for d in tests/*/; do
             if compgen -G "${d}test*.py" > /dev/null; then
               echo "=== Running unittest in ${d} ==="
-              python3 -m unittest discover -s "$d" -v
+              if [ "$d" = "tests/validate-skills/" ]; then
+                .venv/bin/python -m unittest discover -s "$d" -v
+              else
+                python3 -m unittest discover -s "$d" -v
+              fi
               ran=$((ran + 1))
             fi
           done
