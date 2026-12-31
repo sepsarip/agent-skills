@@ -13,7 +13,8 @@ npx skills add sepsarip/agent-skills --skill dataflow-generator
 ## 📋 Prerequisites
 
 * **Runtime**: Python 3.8+ (standard library only — zero `pip` dependencies).
-* **Interactive Dashboard**: `DFD-Interactive.html` loads Mermaid.js from a CDN in the browser; when offline, it falls back to displaying the Mermaid source.
+* **Interactive Dashboard**: `DFD-Interactive.html` loads Mermaid.js from a pinned CDN `<script>` tag in the browser with `securityLevel: 'strict'`; when offline, it falls back to displaying the Mermaid source.
+* **Current Version**: `0.2.1` (treats input requirement documents and `parse_urs_context.py` output strictly as untrusted inert data).
 
 ---
 
