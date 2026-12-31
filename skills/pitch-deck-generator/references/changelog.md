@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+Security and provenance hygiene fixes:
+- `assets/deck-template.md`: Replaced pre-baked `[VERIFIED: {{SOURCE}}]` tags on unfilled placeholders with neutral provenance placeholders defaulting unconfirmed claims to `[ASSUMPTION]`.
+- `SKILL.md`: Scoped `scan_context.py` explicitly to the founder's own project directory and added an **Untrusted Workspace Content Boundary** rule.
+- `scripts/scan_context.py`: Added `_untrusted_data_notice` inert-data boundary metadata to JSON output.
+- `references/export.md`: Pinned `@marp-team/marp-cli@4` instead of `@latest` and documented workspace containment for `--allow-local-files`.
+
 ## 0.2.0
 
 A rewrite driven by a review of 0.1.0. Short version: fix what broke, enforce what was only written down, and stop

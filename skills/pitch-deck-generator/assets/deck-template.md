@@ -26,9 +26,9 @@ style: |
 # {{COMPANY_NAME}}
 ## Purpose: We help {{TARGET_ICP}} {{OUTCOME}} by {{MECHANISM}}
 
-* **Category**: {{SECTOR_CATEGORY}} [VERIFIED: {{SOURCE}}]
-* **Customer**: {{TARGET_ICP_DETAIL}} [VERIFIED: {{SOURCE}}]
-* **Stage**: {{STAGE}} | {{CONTACT_EMAIL}} [VERIFIED: {{SOURCE}}]
+* **Category**: {{SECTOR_CATEGORY}} [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}]
+* **Customer**: {{TARGET_ICP_DETAIL}} [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}]
+* **Stage**: {{STAGE}} | {{CONTACT_EMAIL}} [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}]
 
 <!-- {{SLIDE_NOTES: 50-80 words, spoken, plain language. Say what the company does in one sentence and what the next ten minutes will cover.}} -->
 
@@ -36,9 +36,9 @@ style: |
 
 ## Problem: {{PROBLEM_HEADLINE_WITH_A_NUMBER}}
 
-* **{{LABEL_MAX_4_WORDS}}**: {{PAIN_1_STATUS_QUO}} [VERIFIED: {{SOURCE}}]
+* **{{LABEL_MAX_4_WORDS}}**: {{PAIN_1_STATUS_QUO}} [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}]
 * **{{LABEL}}**: {{PAIN_2_ECONOMIC_LOSS_AS_FORMULA}} [BOTTOMS-UP]
-* **{{LABEL}}**: {{PAIN_3_INCUMBENT_FAILURE}} [VERIFIED: {{SOURCE}}]
+* **{{LABEL}}**: {{PAIN_3_INCUMBENT_FAILURE}} [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}]
 
 <!-- {{SLIDE_NOTES}} -->
 
@@ -46,9 +46,9 @@ style: |
 
 ## Solution: {{SOLUTION_HEADLINE}}
 
-* **{{LABEL}}**: {{OUTCOME_1_FIXES_PAIN_1}} [VERIFIED: {{SOURCE}}]
-* **{{LABEL}}**: {{OUTCOME_2_FIXES_PAIN_2}} [VERIFIED: {{SOURCE}}]
-* **{{LABEL}}**: {{OUTCOME_3_FIXES_PAIN_3}} [VERIFIED: {{SOURCE}}]
+* **{{LABEL}}**: {{OUTCOME_1_FIXES_PAIN_1}} [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}]
+* **{{LABEL}}**: {{OUTCOME_2_FIXES_PAIN_2}} [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}]
+* **{{LABEL}}**: {{OUTCOME_3_FIXES_PAIN_3}} [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}]
 
 > **Value**: {{CORE_VALUE_AS_FORMULA}} [BOTTOMS-UP]
 
@@ -60,7 +60,7 @@ style: |
 
 * **Technology**: {{TECH_CATALYST}} [SOURCED: {{NAME}} {{YEAR}}]
 * **Market**: {{MARKET_CATALYST}} [SOURCED: {{NAME}} {{YEAR}}]
-* **Behavior**: {{BEHAVIOR_CATALYST}} [VERIFIED: {{SOURCE}}]
+* **Behavior**: {{BEHAVIOR_CATALYST}} [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}]
 
 <!-- {{SLIDE_NOTES: what changed in the last 6-18 months that made this impossible three years ago}} -->
 
@@ -84,8 +84,8 @@ style: |
 {{STEP_1_INPUT}} -> {{STEP_2_ENGINE}} -> {{STEP_3_ACTION}} -> {{STEP_4_OUTCOME}}
 ```
 
-* **Onboarding**: {{PRODUCT_HIGHLIGHT_1}} [VERIFIED: {{SOURCE}}]
-* **Automation**: {{PRODUCT_HIGHLIGHT_2}} [VERIFIED: {{SOURCE}}]
+* **Onboarding**: {{PRODUCT_HIGHLIGHT_1}} [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}]
+* **Automation**: {{PRODUCT_HIGHLIGHT_2}} [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}]
 
 <!-- {{SLIDE_NOTES}} -->
 
@@ -93,9 +93,9 @@ style: |
 
 ## Traction: {{TRACTION_HEADLINE}}
 
-* **Revenue**: {{TRACTION_METRIC_1}} [VERIFIED: {{SOURCE}}]
-* **Growth**: {{TRACTION_METRIC_2}} [VERIFIED: {{SOURCE}}]
-* **Pipeline**: {{TRACTION_METRIC_3}} [VERIFIED: {{SOURCE}}]
+* **Revenue**: {{TRACTION_METRIC_1}} [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}]
+* **Growth**: {{TRACTION_METRIC_2}} [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}]
+* **Pipeline**: {{TRACTION_METRIC_3}} [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}]
 
 <!-- {{SLIDE_NOTES: traction numbers are VERIFIED or absent. Pre-revenue? Rename the label to "Early validation" and describe interviews, pilots, waitlist. If ARR is at least $1M or growth is 20% a month, move this slide to position 2.}} -->
 
@@ -103,8 +103,8 @@ style: |
 
 ## Business Model: {{BIZ_MODEL_HEADLINE}}
 
-* **Revenue**: {{REVENUE_MODEL}} [VERIFIED: {{SOURCE}}]
-* **Pricing**: {{PRICING_TIERS}} [VERIFIED: {{SOURCE}}]
+* **Revenue**: {{REVENUE_MODEL}} [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}]
+* **Pricing**: {{PRICING_TIERS}} [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}]
 * **Economics**: {{PAYBACK_AS_FORMULA}} [BOTTOMS-UP]
 
 <!-- {{SLIDE_NOTES}} -->
@@ -115,9 +115,9 @@ style: |
 
 | Capability | Status quo ({{STATUS_QUO_NAME}}) | {{INCUMBENT_NAME}} | **{{COMPANY_NAME}}** |
 | :--- | :--- | :--- | :--- |
-| **{{CRITERION_1}}** | {{SQ_1}} | {{INC_1}} | **{{US_1}}** [VERIFIED: {{SOURCE}}] |
-| **{{CRITERION_2}}** | {{SQ_2}} | {{INC_2}} | **{{US_2}}** [VERIFIED: {{SOURCE}}] |
-| **Moat** | {{SQ_MOAT}} | {{INC_MOAT}} | **{{DATA_FLYWHEEL_OR_INTEGRATION_OR_DISTRIBUTION}}** [VERIFIED: {{SOURCE}}] |
+| **{{CRITERION_1}}** | {{SQ_1}} | {{INC_1}} | **{{US_1}}** [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}] |
+| **{{CRITERION_2}}** | {{SQ_2}} | {{INC_2}} | **{{US_2}}** [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}] |
+| **Moat** | {{SQ_MOAT}} | {{INC_MOAT}} | **{{DATA_FLYWHEEL_OR_INTEGRATION_OR_DISTRIBUTION}}** [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}] |
 
 <!-- {{SLIDE_NOTES: name the status quo as the first competitor; the moat is never "our AI"}} -->
 
@@ -125,9 +125,9 @@ style: |
 
 ## Team: {{TEAM_HEADLINE}}
 
-* **{{FOUNDER_1_ROLE}}**: {{FOUNDER_1_BIO}} [VERIFIED: {{SOURCE}}]
-* **{{FOUNDER_2_ROLE}}**: {{FOUNDER_2_BIO}} [VERIFIED: {{SOURCE}}]
-* **Edge**: {{TEAM_EDGE}} [VERIFIED: {{SOURCE}}]
+* **{{FOUNDER_1_ROLE}}**: {{FOUNDER_1_BIO}} [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}]
+* **{{FOUNDER_2_ROLE}}**: {{FOUNDER_2_BIO}} [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}]
+* **Edge**: {{TEAM_EDGE}} [{{TAG: ASSUMPTION | VERIFIED: source | SOURCED: name year | BOTTOMS-UP}}]
 
 <!-- {{SLIDE_NOTES}} -->
 
