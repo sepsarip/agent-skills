@@ -34,6 +34,9 @@ jobs:
       - name: Validate SKILL.md contracts and README sync
         run: .venv/bin/python scripts/validate_skills.py --strict
 
+      - name: Run offline skill security audit
+        run: python3 scripts/audit_skill_security.py --strict
+
       - name: Run Python unit tests
         run: |
           set -e

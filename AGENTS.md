@@ -26,8 +26,9 @@ agent-skills/
 │   ├── PULL_REQUEST_TEMPLATE.md
 │   ├── dependabot.yml         # Automated pip & GitHub Actions dependency updates
 │   └── workflows/ci.yml       # Contract validation & test suite CI
-├── docs/<skill-name>.md       # Human-facing guide per skill
-├── scripts/validate_skills.py # Frontmatter, hygiene, README/docs/tests & template validator
+├── docs/<skill-name>.md           # Human-facing guide per skill (+ security-audits.md)
+├── scripts/validate_skills.py     # Frontmatter, hygiene, README/docs/tests & template validator
+├── scripts/audit_skill_security.py # Offline static security audit validator (SEC-*)
 ├── tests/<skill-name>/        # Unit & regression tests per skill (plus validate-skills/)
 ├── skills/<skill-name>/       # Runtime-only skill package
 │   ├── SKILL.md               # Required: YAML frontmatter + core workflow
@@ -92,6 +93,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 # 1. Validate all SKILL.md contracts, package hygiene, README/docs/tests & issue templates
 .venv/bin/python scripts/validate_skills.py --strict
 
+# 1b. Run offline security audit across all skills (see docs/security-audits.md)
+python3 scripts/audit_skill_security.py --strict
+
 # 2. Run tests for a single skill (Python unittest or Node.js test runner)
 python3 -m unittest discover -s tests/<skill-name> -v
 node --test tests/<skill-name>/*.mjs
@@ -120,4 +124,4 @@ When adding or updating a skill, keep these in sync:
 - [ ] `docs/<skill-name>.md`: human-facing guide (install, prerequisites, usage).
 - [ ] `README.md`: **Available Skills** table row (matching `` `X.Y.Z` `` version and `[Guide](docs/<skill-name>.md)`), install command, and usage prompt example.
 - [ ] `.github/ISSUE_TEMPLATE/bug_report.yml` & `feature_request.yml`: add `<skill-name>` to the skill dropdown options.
-- [ ] Commits & PRs: use Conventional Commits, link the issue (`Closes #<id>`), and pass `.venv/bin/python scripts/validate_skills.py --strict` plus relevant tests.
+- [ ] Commits & PRs: use Conventional Commits, link the issue (`Closes #<id>`), and pass `.venv/bin/python scripts/validate_skills.py --strict`, `python3 scripts/audit_skill_security.py --strict`, plus relevant tests.
