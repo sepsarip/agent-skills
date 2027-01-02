@@ -91,9 +91,13 @@ class TestAuditSkillSecurityRules(unittest.TestCase):
             (sdir / "node_modules" / "pkg.js").write_text("x", encoding="utf-8")
             (sdir / ".venv-tmp").mkdir()
             (sdir / "mod.pyc").write_bytes(b"\x00")
+            (sdir / "scripts" / "__pycache__").mkdir(parents=True)
+            (sdir / "scripts" / "__pycache__" / "mod.cpython-314.pyc").write_bytes(b"\x00")
             findings = [f for f in self._run_skill(root) if f.rule == "SEC-PACKAGE-BIN"]
             self.assertEqual(len(findings), 4)
             self.assertTrue(all(f.severity == "ERROR" for f in findings))
+            self.assertFalse(any("__pycache__" in f.path for f in findings))
+            self.assertTrue(any(f.path.endswith("mod.pyc") for f in findings))
 
     def test_03_sec_secret_literal(self) -> None:
         fake_gh = "ghp_" + "A" * 24
