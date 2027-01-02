@@ -40,7 +40,7 @@ agent-skills/
 ├── LICENSE
 ├── README.md
 ├── docs/                      # Per-skill human-facing guides (<skill>.md)
-├── scripts/                   # Repository validation scripts
+├── scripts/                   # Repository validation & security audit scripts
 ├── tests/                     # Unit & integration tests (<skill>/)
 └── skills/                    # Runtime-only skill packages (<skill>/)
 ```
@@ -164,7 +164,7 @@ Contributions are welcome! If you'd like to add a new skill or improve existing 
 
 1. Open an issue using the **Bug Report** or **Feature Request** form.
 2. Create a focused branch (e.g., `feat/my-new-skill` or `fix/license-audit-parser`).
-3. Follow the `SKILL.md` specification (`< 500` lines, `metadata.version`), add tests under `tests/<skill-name>/`, sync `docs/<skill-name>.md` and `README.md`, and run `python3 scripts/validate_skills.py --strict`.
+3. Follow the `SKILL.md` specification (`< 500` lines, `metadata.version`), add tests under `tests/<skill-name>/`, sync `docs/<skill-name>.md` and `README.md`, and run `python3 scripts/validate_skills.py --strict` plus `python3 scripts/audit_skill_security.py --strict` (see [Security Audits](docs/security-audits.md)).
 4. Open a Pull Request using [Conventional Commits](https://www.conventionalcommits.org/) for commit messages and the PR title, linking the issue with `Closes #<id>`.
 
 ---
