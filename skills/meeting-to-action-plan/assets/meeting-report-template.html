@@ -190,7 +190,7 @@
   <script type="application/json" id="report-data">{{REPORT_DATA_JSON}}</script>
   <script src="{{MERMAID_CDN}}"></script>
   <script>
-    if (window.mermaid) { mermaid.initialize({ startOnLoad: true, theme: 'dark' }); }
+    if (window.mermaid) { mermaid.initialize({ startOnLoad: true, theme: 'dark', securityLevel: 'strict' }); }
 
     const LANG = document.documentElement.lang === 'id' ? 'id' : 'en';
     const I18N = {

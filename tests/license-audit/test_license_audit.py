@@ -4,11 +4,13 @@
 Tests scan_licenses.py and validate_report.py using Python unittest standard library.
 """
 
+import io
 import json
 import shutil
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 # Add scripts directory to sys.path
@@ -165,6 +167,80 @@ dependencies = [
         self.assertEqual(res["assets"][0]["format"], "woff2")
         self.assertEqual(len(res["license_files"]), 1)
         self.assertEqual(res["license_files"][0]["filename"], "LICENSE")
+
+    def test_scan_vendor_and_third_party_licenses_and_go_modules(self):
+        # Vendored Go module + license with SPDX tag + long prose
+        vendor_pkg = self.test_path / "vendor" / "github.com" / "example" / "lib"
+        vendor_pkg.mkdir(parents=True)
+        long_prose = "MIT License\n" + ("Permission is hereby granted. " * 200)
+        (vendor_pkg / "LICENSE").write_text(
+            f"// SPDX-License-Identifier: MIT\n{long_prose}",
+            encoding="utf-8",
+        )
+        (vendor_pkg / "COPYING.txt").write_text("Apache License 2.0\nDetails...", encoding="utf-8")
+
+        modules_txt = self.test_path / "vendor" / "modules.txt"
+        modules_txt.write_text(
+            "# github.com/gin-gonic/gin v1.9.1\n"
+            "## explicit; go 1.18\n"
+            "github.com/gin-gonic/gin\n"
+            "# golang.org/x/sys v0.15.0 => ../local-sys\n"
+            "## explicit; go 1.17\n"
+            "golang.org/x/sys/unix\n",
+            encoding="utf-8",
+        )
+
+        # third_party NOTICE file
+        tp_dir = self.test_path / "third_party" / "acme"
+        tp_dir.mkdir(parents=True)
+        (tp_dir / "NOTICE").write_text("SPDX-License-Identifier: BSD-3-Clause\nAcme Corp.\n", encoding="utf-8")
+
+        res = scan_licenses.scan_workspace(self.test_path)
+
+        # vendor/ must NOT be skipped
+        self.assertNotIn("vendor", res["skipped_directories"])
+        self.assertIn("vendor/modules.txt", res["manifests_detected"])
+
+        # Go vendor modules parsed
+        go_comps = {c["name"]: c for c in res["components"] if c["ecosystem"] == "go"}
+        self.assertIn("github.com/gin-gonic/gin", go_comps)
+        self.assertEqual(go_comps["github.com/gin-gonic/gin"]["version"], "v1.9.1")
+        self.assertIn("golang.org/x/sys", go_comps)
+        self.assertEqual(go_comps["golang.org/x/sys"]["version"], "v0.15.0")
+
+        # Vendored LICENSE/COPYING/NOTICE files extracted with bounded headers
+        lic_by_path = {entry["path"]: entry for entry in res["license_files"]}
+        vendor_lic = lic_by_path["vendor/github.com/example/lib/LICENSE"]
+        self.assertTrue(vendor_lic.get("vendored"))
+        self.assertEqual(vendor_lic.get("spdx_identifier"), "MIT")
+        self.assertLessEqual(len(vendor_lic.get("header", "")), 120)
+        self.assertIn("vendor/github.com/example/lib/COPYING.txt", lic_by_path)
+        tp_notice = lic_by_path["third_party/acme/NOTICE"]
+        self.assertTrue(tp_notice.get("vendored"))
+        self.assertEqual(tp_notice.get("spdx_identifier"), "BSD-3-Clause")
+
+    def test_skipped_directories_disclosure_json_and_summary(self):
+        (self.test_path / "node_modules" / "left-pad").mkdir(parents=True)
+        (self.test_path / "node_modules" / "left-pad" / "LICENSE").write_text("WTFPL", encoding="utf-8")
+        (self.test_path / ".venv" / "lib").mkdir(parents=True)
+        (self.test_path / "target" / "debug").mkdir(parents=True)
+        (self.test_path / "vendor" / "pkg").mkdir(parents=True)
+        (self.test_path / "vendor" / "pkg" / "LICENSE").write_text("MIT License", encoding="utf-8")
+
+        res = scan_licenses.scan_workspace(self.test_path)
+        self.assertEqual(res["skipped_directories"], [".venv", "node_modules", "target"])
+
+        # Summary CLI output discloses skipped directories
+        orig_argv = sys.argv
+        buf = io.StringIO()
+        try:
+            sys.argv = ["scan_licenses.py", str(self.test_path), "--format", "summary"]
+            with redirect_stdout(buf):
+                scan_licenses.main()
+        finally:
+            sys.argv = orig_argv
+        output = buf.getvalue()
+        self.assertIn("Skipped directories (3): .venv, node_modules, target", output)
 
 
 class TestValidateReport(unittest.TestCase):

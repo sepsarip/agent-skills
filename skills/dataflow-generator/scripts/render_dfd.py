@@ -106,8 +106,8 @@ def md_to_html(md: str) -> Tuple[str, List[Tuple[int, str, str]]]:
                 buf.append(lines[j])
                 j += 1
             src = "\n".join(buf).strip("\n")
-            out.append(f'<div class="mermaid">{html.escape(src, quote=False)}</div>' if lang == "mermaid"
-                       else f"<pre><code>{html.escape(src, quote=False)}</code></pre>")
+            out.append(f'<div class="mermaid">{html.escape(src, quote=True)}</div>' if lang == "mermaid"
+                       else f"<pre><code>{html.escape(src, quote=True)}</code></pre>")
             i = j + 1
             continue
         if not s:

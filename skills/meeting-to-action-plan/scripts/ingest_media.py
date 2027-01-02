@@ -36,6 +36,7 @@ import shutil
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from pathlib import Path
@@ -44,6 +45,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import parse_transcript as pt  # noqa: E402  (sibling module: format parsers)
 
 TEXT_SUB_CODECS = {"subrip", "srt", "ass", "ssa", "webvtt", "mov_text", "text"}
+LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def validate_api_base(url: str) -> str:
+    """Require https:// for non-loopback hosts; allow http:// only on loopback."""
+    parsed = urllib.parse.urlparse(url)
+    scheme = (parsed.scheme or "").lower()
+    host = (parsed.hostname or "").lower()
+    if not host:
+        raise ValueError(f"invalid --api-base URL '{url}': missing host")
+    if scheme == "https":
+        return url
+    if scheme == "http" and host in LOOPBACK_HOSTS:
+        return url
+    raise ValueError(
+        f"insecure --api-base '{url}': https:// is required for non-loopback hosts "
+        "(http:// is allowed only for localhost, 127.0.0.1, or ::1)"
+    )
 
 
 class BackendError(RuntimeError):
@@ -61,7 +80,7 @@ def need_ffmpeg():
     if shutil.which("ffmpeg") and shutil.which("ffprobe"):
         return
     log("Error: ffmpeg/ffprobe not found.\n"
-        "  Linux : sudo apt install ffmpeg\n  macOS : brew install ffmpeg\n"
+        "  Linux : apt install ffmpeg (or your package manager)\n  macOS : brew install ffmpeg\n"
         "  Windows: winget install Gyan.FFmpeg\n"
         "No install possible? Export the transcript from your meeting tool (Zoom/Meet/Teams/Otter) "
         "and pass that file to parse_transcript.py instead.")
@@ -207,6 +226,10 @@ def _multipart(fields: dict, file_field: str, file_path: Path):
 
 def asr_openai_compatible(wav, args, workdir):
     """Any OpenAI-compatible /audio/transcriptions endpoint (OpenAI, Groq, local servers)."""
+    try:
+        api_base = validate_api_base(args.api_base)
+    except ValueError as exc:
+        raise BackendError(str(exc))
     key = os.environ.get(args.api_key_env)
     if not key:
         raise BackendError(f"environment variable {args.api_key_env} is not set")
@@ -222,7 +245,7 @@ def asr_openai_compatible(wav, args, workdir):
         if build_prompt(args):
             fields.append(("prompt", build_prompt(args)))
         body, ctype = _multipart(fields, "file", ch)
-        req = urllib.request.Request(args.api_base.rstrip("/") + "/audio/transcriptions", data=body,
+        req = urllib.request.Request(api_base.rstrip("/") + "/audio/transcriptions", data=body,
                                      headers={"Authorization": f"Bearer {key}", "Content-Type": ctype})
         try:
             with urllib.request.urlopen(req, timeout=900) as resp:
@@ -243,9 +266,11 @@ def asr_openai_compatible(wav, args, workdir):
 def asr_whisperx(wav, args, workdir):
     """Best-effort diarization (needs whisperx + a Hugging Face token with pyannote terms accepted)."""
     import whisperx  # type: ignore
-    token = args.hf_token or os.environ.get("HF_TOKEN")
+    token = os.environ.get(args.hf_token_env)
     if not token:
-        raise BackendError("diarization needs --hf-token (or env HF_TOKEN) with the pyannote model terms accepted")
+        raise BackendError(
+            f"diarization needs environment variable {args.hf_token_env} with the pyannote model terms accepted"
+        )
     try:
         import torch  # type: ignore
         device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -307,7 +332,8 @@ NAMED = {"whisperx": asr_whisperx, "faster-whisper": asr_faster_whisper, "openai
 def no_backend_message(wav_path):
     return (
         "No speech-to-text engine is available here. Pick one:\n"
-        "  A) Local, private (recommended):  pip install faster-whisper     (CPU is fine; --model small/medium)\n"
+        "  A) Local, private (recommended):  python3 -m venv .venv-stt && .venv-stt/bin/pip install faster-whisper\n"
+        "                                    (CPU is fine; --model small/medium)\n"
         "  B) whisper.cpp:                   install whisper-cli + download a ggml model, pass --whisper-cpp-model\n"
         "  C) Cloud API (audio leaves your machine!):  export OPENAI_API_KEY=...  then re-run with --allow-cloud\n"
         "  D) Any other tool:                --backend command --cmd 'mytool {input} {output}' --cmd-output-ext srt\n"
@@ -318,7 +344,10 @@ def no_backend_message(wav_path):
 
 # --------------------------------------------------------------------------- #
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Audio/video -> transcript JSON for the meeting-to-action-plan skill.")
+    ap = argparse.ArgumentParser(
+        description="Audio/video -> transcript JSON for the meeting-to-action-plan skill.",
+        allow_abbrev=False,
+    )
     ap.add_argument("media", help="audio/video file (mp4 mkv mov webm mp3 m4a wav ogg opus aac flac amr ...)")
     ap.add_argument("--workdir", default="./meeting-work", help="where outputs go (default ./meeting-work)")
     ap.add_argument("--output", help="transcript JSON path (default <workdir>/<name>.transcript.json)")
@@ -331,7 +360,8 @@ def main() -> int:
     ap.add_argument("--participants", help='names, comma-separated; biases ASR spelling ("Budi Santoso, Siti Rahma")')
     ap.add_argument("--glossary", help='jargon/product names, comma-separated ("Redis, checkout service, Kubernetes")')
     ap.add_argument("--diarize", action="store_true", help="try speaker diarization (whisperx + HF token)")
-    ap.add_argument("--hf-token", help="Hugging Face token for pyannote (or env HF_TOKEN)")
+    ap.add_argument("--hf-token-env", default="HF_TOKEN",
+                    help="Environment variable holding the Hugging Face token for pyannote (default: HF_TOKEN)")
     ap.add_argument("--num-speakers", type=int, help="known number of speakers (helps diarization)")
     ap.add_argument("--audio-track", type=int, default=0, help="which audio track to use (multi-track recordings)")
     ap.add_argument("--normalize", action="store_true", help="denoise-ish loudness normalization for quiet recordings")
@@ -348,6 +378,12 @@ def main() -> int:
     ap.add_argument("--cmd", help="command template for --backend command; use {input} {output} {lang}")
     ap.add_argument("--cmd-output-ext", default="json", choices=["json", "srt", "vtt"])
     args = ap.parse_args()
+
+    try:
+        validate_api_base(args.api_base)
+    except ValueError as exc:
+        log(f"Error: {exc}")
+        return 2
 
     src = Path(args.media)
     if not src.exists():

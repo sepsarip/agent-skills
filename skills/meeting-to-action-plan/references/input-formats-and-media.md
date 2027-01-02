@@ -34,17 +34,17 @@ Prefer the meeting platform's own transcript when it exists: it usually carries 
 ## 3. Speech-to-text engines and quality
 
 Auto order: whisperx (only with `--diarize`) -> faster-whisper -> openai-whisper -> whisper.cpp -> OpenAI-compatible API (only with `--allow-cloud`).
-- **faster-whisper** (`pip install faster-whisper`): local, runs on CPU, fastest to set up. Models download on first use.
-- **openai-whisper** (`pip install openai-whisper`, needs ffmpeg): local, slower on CPU.
+- **faster-whisper** (`python3 -m venv .venv-stt && .venv-stt/bin/pip install faster-whisper`): local, runs on CPU, fastest to set up. Models download on first use.
+- **openai-whisper** (`.venv-stt/bin/pip install openai-whisper`, needs ffmpeg): local, slower on CPU.
 - **whisper.cpp**: install `whisper-cli`, pass `--whisper-cpp-model /path/ggml-<size>.bin`.
 - **Anything else** (Vosk, a company ASR tool, OS dictation tools): `--backend command --cmd "mytool {input} {output}" --cmd-output-ext srt|vtt|json`. `{lang}` is also available.
-- **Cloud**: `--allow-cloud` with `OPENAI_API_KEY` (or another `--api-key-env`/`--api-base` for OpenAI-compatible servers). Audio is split into 10-minute chunks. Only with explicit user consent.
+- **Cloud**: `--allow-cloud` with `OPENAI_API_KEY` (or another `--api-key-env`/`--api-base` for OpenAI-compatible servers; `--api-base` requires `https://` for non-loopback hosts and allows `http://` only for `localhost`, `127.0.0.1`, or `::1`). Audio is split into 10-minute chunks. Only with explicit user consent.
 
 Quality levers, in order of impact: correct `--language`, a bigger model (`medium`/`large-v3` for Indonesian or accented English), `--participants` and `--glossary` to bias spelling of names and jargon, `--normalize` for quiet recordings. Mixed Indonesian/English (code-switching) is the hardest case: expect some English terms spelled phonetically and some Indonesian words mangled. That is why quotes in the report are copied from the recognized text as-is and why low-`asr_conf` names/dates are routed to review.
 
 Per-segment `asr_conf` is `exp(avg_logprob)`: a rough 0-1 indicator, not a calibrated probability. Treat < 0.6 as "double-check".
 
-Limits: the diarization path (`--diarize`) depends on whisperx and a Hugging Face token with the pyannote model terms accepted; library APIs change between versions, so if it fails the script continues without speaker labels and says so. Long files take real time on CPU (roughly real-time or slower for `medium`+).
+Limits: the diarization path (`--diarize`) depends on whisperx and a Hugging Face token passed via environment variable (`--hf-token-env`, default `HF_TOKEN`) with the pyannote model terms accepted; library APIs change between versions, so if it fails the script continues without speaker labels and says so. Long files take real time on CPU (roughly real-time or slower for `medium`+).
 
 ## 4. Speaker attribution rules
 
