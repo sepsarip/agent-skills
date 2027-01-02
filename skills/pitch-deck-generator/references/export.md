@@ -32,9 +32,12 @@ It can be emailed, hosted anywhere or opened from disk.
 
 ```bash
 python3 "$SKILL_DIR/scripts/render_deck.py" deck.md --output deck.share.md --mode share --format marp
-npx @marp-team/marp-cli@latest deck.share.md --pdf  --allow-local-files -o deck.pdf
-npx @marp-team/marp-cli@latest deck.share.md --pptx -o deck.pptx
+npx @marp-team/marp-cli@4 deck.share.md --pdf  --allow-local-files -o deck.pdf
+npx @marp-team/marp-cli@4 deck.share.md --pptx -o deck.pptx
 ```
+
+Keep `--allow-local-files` scoped strictly to the deck's own workspace directory so local file resolution cannot
+read assets outside the founder's project folder (avoid passing untrusted decks with `--allow-local-files`).
 
 Flag names change between Marp CLI versions; confirm with `npx @marp-team/marp-cli --help`. These commands were not run
 in the environment this skill was built in (no network), so test them once on a real machine before promising a format.

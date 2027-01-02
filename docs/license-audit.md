@@ -74,13 +74,13 @@ Determines the operational context before analyzing dependencies:
 
 ### Step 1: Discover Components & Assets
 Discovers packages and non-manifest assets:
-- **CLI Helper**: Run `python3 scripts/scan_licenses.py .` to scan manifests and digital assets deterministically.
+- **CLI Helper**: Run `python3 scripts/scan_licenses.py .` to scan manifests, `vendor/` (including Go `vendor/modules.txt`), `third_party/` license headers, and digital assets deterministically while disclosing `skipped_directories`.
 - **Package Manifests & Lockfiles**: Inspects pinned lockfiles across 17+ package ecosystems.
 - **Non-Manifest Assets**: Scans for web fonts (`.woff2`, `@font-face`), icon sets (FontAwesome, Lucide), images/media, CDN script tags (`jsdelivr`, `cdnjs`), and embedded base64 `data:` URIs.
 - **Vendored Code & Snippets**: Detects copied third-party libraries, git submodules, and code comments citing external repositories or Stack Overflow.
 
 ### Step 2: Determine Licenses & Confidence
-Extracts and normalizes license identifiers:
+Extracts and normalizes license identifiers offline against local repository artifacts by default (marking unresolved dependencies `Unknown` or `Unverified` instead of fetching upstream registries):
 - **Confidence Rating**:
   - `Verified`: Read directly from an included license text or authoritative checksummed manifest.
   - `Declared`: Stated only in top-level manifest metadata.
@@ -173,6 +173,7 @@ The skill outputs a structured report (typically saved as `LICENSE-AUDIT.md`) co
 
 ## 📋 Compatibility
 
-- **Offline-First**: Fully functional without internet connectivity by parsing local files, lockfiles, and installed package directories.
+- **Offline by Default**: Verifies licenses against local repository artifacts (including `vendor/` and `third_party/` license files and Go `vendor/modules.txt`) without requiring internet connectivity or upstream registry fetches.
 - **Zero External Dependencies**: Bundled Python scripts require only Python 3.8+ standard library.
-- Web access (when permitted) is used strictly to verify unknown licenses or query upstream registries.
+- **Skipped-Directory Disclosure**: Reports ignored package-cache folders (e.g., `node_modules`, `.venv`, `target`) in `skipped_directories`.
+- External registry lookups are only performed when explicitly requested by the user.

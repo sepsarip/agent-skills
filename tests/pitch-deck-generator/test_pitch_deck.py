@@ -652,6 +652,23 @@ class TestDocsStayInSync(unittest.TestCase):
             self.assertIsNotNone(text)
             self.assertIn("Cost\t\u20192026\u2014plan", text)
 
+    def test_template_has_no_prebaked_verified_tags(self):
+        tpl = (ROOT / "assets" / "deck-template.md").read_text(encoding="utf-8")
+        self.assertNotIn("[VERIFIED:", tpl)
+
+    def test_export_doc_pins_marp_cli_version(self):
+        doc = (ROOT / "references" / "export.md").read_text(encoding="utf-8")
+        self.assertNotIn("@latest", doc)
+        self.assertIn("@marp-team/marp-cli@4", doc)
+
+    def test_scanner_emits_untrusted_data_boundary_notice(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)
+            (p / "README.md").write_text("# Sample\nA sample project description.\n", encoding="utf-8")
+            res = sc.scan_workspace(p, use_git=False)
+            self.assertIn("_untrusted_data_notice", res)
+            self.assertIn("inert data", res["_untrusted_data_notice"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)
