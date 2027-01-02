@@ -32,7 +32,6 @@ IGNORED_DIRS = {
     "build",
     ".idea",
     ".vscode",
-    "vendor",
 }
 
 FONT_EXTENSIONS = {".woff", ".woff2", ".ttf", ".otf", ".eot"}
@@ -41,8 +40,86 @@ LICENSE_FILE_PATTERN = re.compile(
     r"^(LICENSE|COPYING|NOTICE|THIRD_PARTY_NOTICES?|PATENTS?)([-._].*)?$",
     re.IGNORECASE,
 )
+VENDORED_DIRS = {"vendor", "third_party"}
+_SPDX_ID_PATTERN = re.compile(
+    r"SPDX-License-Identifier:[ \t]*([A-Za-z0-9.()+\- \t]{1,120})",
+    re.IGNORECASE,
+)
+_VENDORED_LICENSE_PATTERN = re.compile(
+    r"^(LICENSE|COPYING|NOTICE)([-._].*)?$",
+    re.IGNORECASE,
+)
+_MAX_LICENSE_READ_BYTES = 4096
+_MAX_HEADER_CHARS = 120
 _READ_ERRORS = (OSError, UnicodeDecodeError, ValueError)
 _JSON_ERRORS = _READ_ERRORS + (json.JSONDecodeError,)
+
+
+def _is_vendored_path(rel_path: str) -> bool:
+    parts = set(Path(rel_path).parts)
+    return bool(parts & VENDORED_DIRS)
+
+
+def _extract_bounded_license_meta(filepath: Path) -> Dict[str, Optional[str]]:
+    """Extract bounded SPDX identifier and first header line without dumping raw prose."""
+    try:
+        with open(filepath, "rb") as f:
+            raw = f.read(_MAX_LICENSE_READ_BYTES)
+    except OSError:
+        return {"spdx_identifier": None, "header": None}
+
+    text = raw.decode("utf-8", errors="replace")
+    spdx_id: Optional[str] = None
+    spdx_m = _SPDX_ID_PATTERN.search(text)
+    if spdx_m:
+        candidate = re.sub(r"(\*/|-->|#)+$", "", spdx_m.group(1)).strip()
+        candidate = re.sub(r"\s+", " ", candidate)[:_MAX_HEADER_CHARS]
+        if candidate:
+            spdx_id = candidate
+
+    header: Optional[str] = None
+    for line in text.splitlines():
+        cleaned = re.sub(r"\s+", " ", line).strip()
+        if cleaned:
+            header = cleaned[:_MAX_HEADER_CHARS]
+            break
+
+    return {"spdx_identifier": spdx_id, "header": header}
+
+
+def parse_go_vendor_modules(filepath: Path, errors: Optional[List[Dict[str, str]]] = None) -> List[Dict[str, Any]]:
+    """Extract vendored Go modules and versions from vendor/modules.txt."""
+    components: List[Dict[str, Any]] = []
+    try:
+        lines = filepath.read_text(encoding="utf-8", errors="replace").splitlines()
+    except _READ_ERRORS as e:
+        _record_error(errors, filepath, e)
+        return []
+
+    for raw in lines:
+        line = raw.strip()
+        if not line.startswith("# ") or line.startswith("## "):
+            continue
+        parts = line[2:].strip().split()
+        if not parts:
+            continue
+        name = parts[0]
+        if len(parts) >= 2 and parts[1] != "=>":
+            version = parts[1]
+        elif len(parts) >= 3 and parts[1] == "=>":
+            version = parts[2]
+        else:
+            version = "unknown"
+        components.append({
+            "name": name,
+            "version": version,
+            "scope": "runtime",
+            "ecosystem": "go",
+            "license": "Unknown",
+            "confidence": "Unknown",
+            "evidence": str(filepath),
+        })
+    return components
 
 
 def is_ignored_dir(dirname: str) -> bool:
@@ -525,12 +602,19 @@ def scan_workspace(root_path: Path, include_dev: bool = True) -> Dict[str, Any]:
     manifests_found: List[str] = []
     components: List[Dict[str, Any]] = []
     assets: List[Dict[str, str]] = []
-    license_files: List[Dict[str, str]] = []
+    license_files: List[Dict[str, Any]] = []
+    skipped_dirs: set[str] = set()
     errors: List[Dict[str, str]] = []
 
     for dirpath, dirnames, filenames in os.walk(root_path):
-        dirnames[:] = [d for d in dirnames if not is_ignored_dir(d)]
         curr_dir = Path(dirpath)
+        kept_dirs: List[str] = []
+        for d in dirnames:
+            if is_ignored_dir(d):
+                skipped_dirs.add(str((curr_dir / d).relative_to(root_path)))
+            else:
+                kept_dirs.append(d)
+        dirnames[:] = sorted(kept_dirs)
 
         for fname in filenames:
             fpath = curr_dir / fname
@@ -538,7 +622,13 @@ def scan_workspace(root_path: Path, include_dev: bool = True) -> Dict[str, Any]:
             ext = fpath.suffix.lower()
 
             if LICENSE_FILE_PATTERN.match(fname):
-                license_files.append({"path": rel_path, "filename": fname})
+                entry: Dict[str, Any] = {"path": rel_path, "filename": fname}
+                if _is_vendored_path(rel_path) and _VENDORED_LICENSE_PATTERN.match(fname):
+                    meta = _extract_bounded_license_meta(fpath)
+                    entry["vendored"] = True
+                    entry["spdx_identifier"] = meta["spdx_identifier"]
+                    entry["header"] = meta["header"]
+                license_files.append(entry)
 
             if ext in FONT_EXTENSIONS:
                 assets.append({
@@ -582,6 +672,9 @@ def scan_workspace(root_path: Path, include_dev: bool = True) -> Dict[str, Any]:
             elif fname == "go.mod":
                 manifests_found.append(rel_path)
                 components.extend(parse_go_mod(fpath, errors))
+            elif fname == "modules.txt" and fpath.parent.name == "vendor":
+                manifests_found.append(rel_path)
+                components.extend(parse_go_vendor_modules(fpath, errors))
             elif re.match(r"^requirements.*\.txt$", fname, re.IGNORECASE):
                 manifests_found.append(rel_path)
                 components.extend(parse_requirements_txt(fpath, errors))
@@ -601,6 +694,7 @@ def scan_workspace(root_path: Path, include_dev: bool = True) -> Dict[str, Any]:
         "root": str(root_path.resolve()),
         "manifests_detected": manifests_found,
         "license_files": license_files,
+        "skipped_directories": sorted(skipped_dirs),
         "component_count": len(deduped_components),
         "components": deduped_components,
         "assets_count": len(assets),
@@ -653,6 +747,7 @@ def main() -> None:
         print(f"License Scan Results for: {results['root']}")
         print(f"- Manifests detected ({len(results['manifests_detected'])}): {', '.join(results['manifests_detected']) or 'None'}")
         print(f"- License files found ({len(results['license_files'])}): {', '.join(f['path'] for f in results['license_files']) or 'None'}")
+        print(f"- Skipped directories ({len(results['skipped_directories'])}): {', '.join(results['skipped_directories']) or 'None'}")
         print(f"- Components discovered: {results['component_count']}")
         print(f"- Digital assets (fonts, icons): {results['assets_count']}")
         if results["errors"]:
