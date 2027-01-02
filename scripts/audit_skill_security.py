@@ -796,6 +796,8 @@ def _iter_skill_files(skill_dir: Path, skill: str, root: Path, findings: List[Fi
         dp = Path(dirpath)
         keep_dirs: List[str] = []
         for dname in sorted(dirnames):
+            if dname == "__pycache__":
+                continue
             full = dp / dname
             if dname in FORBIDDEN_DIR_NAMES or dname.startswith(".venv"):
                 findings.append(
