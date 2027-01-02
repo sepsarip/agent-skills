@@ -150,8 +150,7 @@ def _capture_single_page(
                         x: r.left + window.scrollX,
                         y: r.top + window.scrollY,
                         w: r.width,
-                        h: r.height,
-                        text: node.textContent.trim().slice(0, 30)
+                        h: r.height
                     });
                 }
             }
@@ -167,7 +166,6 @@ def _capture_single_page(
                 "y1": r["y"] * scale,
                 "x2": (r["x"] + r["w"]) * scale,
                 "y2": (r["y"] + r["h"]) * scale,
-                "text": r["text"],
             }
         )
 
@@ -280,7 +278,7 @@ def cmd_capture(args: argparse.Namespace) -> None:
         from playwright.sync_api import sync_playwright
     except ImportError:
         sys.exit(
-            "Error: Playwright is not installed. Run: pip install playwright && python -m playwright install chromium"
+            "Error: Playwright is not installed. Run: .venv-manual/bin/pip install playwright && PLAYWRIGHT_BROWSERS_PATH=.venv-manual/ms-playwright .venv-manual/bin/python -m playwright install chromium"
         )
 
     with sync_playwright() as p:

@@ -417,5 +417,58 @@ class TestAnnotation(unittest.TestCase):
         self.assertIsNotNone(loaded)
         self.assertEqual(len(loaded["text_rects"]), 1)
 
+    def test_capture_text_rects_excludes_text_field(self):
+        """Verify _capture_single_page writes numeric-only geometry to text_rects without text."""
+        from capture_and_annotate import _capture_single_page
+
+        captured_scripts = []
+
+        class _FakePage:
+            def goto(self, url, wait_until=None):
+                pass
+
+            def wait_for_timeout(self, ms):
+                pass
+
+            def evaluate(self, script):
+                captured_scripts.append(script)
+                if "createTreeWalker" in script:
+                    return [{"x": 10, "y": 20, "w": 50, "h": 15, "text": "secret"}]
+                return None
+
+            def screenshot(self, **kwargs):
+                with open(kwargs["path"], "wb") as f:
+                    f.write(b"png")
+
+        out_png = os.path.join(self.tmp_dir, "capture.png")
+        _capture_single_page(
+            page=_FakePage(),
+            url="http://localhost:3000",
+            out_path=out_png,
+            width=1440,
+            height=900,
+            scale=2,
+            wait_ms=0,
+            full_page=False,
+            mask_selectors=[],
+            target_specs=[],
+        )
+
+        walker_scripts = [s for s in captured_scripts if "createTreeWalker" in s]
+        self.assertEqual(len(walker_scripts), 1)
+        self.assertNotIn("text:", walker_scripts[0])
+        self.assertNotIn("slice(0, 30)", walker_scripts[0])
+
+        layout_path = os.path.join(self.tmp_dir, "capture.layout.json")
+        with open(layout_path, "r", encoding="utf-8") as f:
+            layout = json.load(f)
+        self.assertEqual(len(layout["text_rects"]), 1)
+        rect = layout["text_rects"][0]
+        self.assertEqual(set(rect.keys()), {"x1", "y1", "x2", "y2"})
+        self.assertNotIn("text", rect)
+        for coord in rect.values():
+            self.assertIsInstance(coord, (int, float))
+        self.assertEqual(rect, {"x1": 20, "y1": 40, "x2": 120, "y2": 70})
+
 if __name__ == "__main__":
     unittest.main()

@@ -976,6 +976,7 @@ def build_docx_stdlib_oxml(
 
     def _register_image(src_path: str) -> str:
         nonlocal next_img_idx
+        src_path = validate_workspace_path(src_path, must_exist=True)
         ext = os.path.splitext(src_path)[1].lower() or ".png"
         if ext == ".jpg":
             ext = ".jpeg"
@@ -1715,6 +1716,11 @@ def verify_outputs(
                     media_files = [f for f in namelist if f.startswith("word/media/")]
                     rels_data = ""
                     if "word/_rels/document.xml.rels" in namelist:
+                        rels_info = z.getinfo("word/_rels/document.xml.rels")
+                        if rels_info.file_size > 20_000_000:
+                            raise ValueError(
+                                f"Safety Error: document.xml.rels uncompressed size ({rels_info.file_size} bytes) exceeds 20MB limit."
+                            )
                         rels_data = z.read("word/_rels/document.xml.rels").decode("utf-8", errors="ignore")
 
                     external_imgs = [
