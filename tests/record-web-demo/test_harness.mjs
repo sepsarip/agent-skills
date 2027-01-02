@@ -312,3 +312,38 @@ test('ws-cdp reassembles fragmented frames and rejects pending calls on close', 
   }
 });
 
+test('ws-cdp enforces loopback-only hostname guard before connecting', async () => {
+  const { openWsClient } = await import('../../skills/record-web-demo/scripts/lib/ws-cdp.mjs');
+
+  for (const url of [
+    'ws://example.com:9222/devtools/browser/abc',
+    'ws://192.168.1.10:9222/devtools/browser/abc',
+    'ws://0.0.0.0:9222/devtools/browser/abc',
+  ]) {
+    await assert.rejects(() => openWsClient(url), /non-loopback/i);
+  }
+
+  // Loopback hosts pass the guard (connection fails with ECONNREFUSED, not non-loopback error).
+  for (const url of [
+    'ws://127.0.0.1:1/devtools/browser/abc',
+    'ws://localhost:1/devtools/browser/abc',
+    'ws://[::1]:1/devtools/browser/abc',
+  ]) {
+    await assert.rejects(
+      () => openWsClient(url),
+      (err) => !/non-loopback/i.test(err.message)
+    );
+  }
+});
+
+test('native-cdp disables sandbox only for root or DEMO_NO_SANDBOX=1', async () => {
+  const { shouldDisableSandbox } = await import('../../skills/record-web-demo/scripts/lib/drivers/native-cdp.mjs');
+
+  assert.equal(shouldDisableSandbox({}, () => 1000), false);
+  assert.equal(shouldDisableSandbox({ DEMO_NO_SANDBOX: '0' }, () => 1000), false);
+  assert.equal(shouldDisableSandbox({ DEMO_NO_SANDBOX: '1' }, () => 1000), true);
+  assert.equal(shouldDisableSandbox({}, () => 0), true);
+  assert.equal(shouldDisableSandbox({}, undefined), false);
+  assert.equal(shouldDisableSandbox({ DEMO_NO_SANDBOX: '1' }, undefined), true);
+});
+

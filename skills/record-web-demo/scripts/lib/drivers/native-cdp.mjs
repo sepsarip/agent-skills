@@ -14,6 +14,10 @@ const FIND_EL_SNIPPET = `(sel) => {
   return document.querySelector(sel);
 }`;
 
+export function shouldDisableSandbox(env = process.env, getuid = process.getuid) {
+  return (typeof getuid === 'function' && getuid() === 0) || env.DEMO_NO_SANDBOX === '1';
+}
+
 export async function runWithNativeCdp(env, options, scenarioFn, stagingDir) {
   const ffmpeg = env.ffmpeg.path;
   if (!ffmpeg) throw new Error('Native CDP driver requires ffmpeg to encode captured frames.');
@@ -33,7 +37,7 @@ export async function runWithNativeCdp(env, options, scenarioFn, stagingDir) {
     `--user-data-dir=${profileDir}`,
     '--no-first-run',
     '--no-default-browser-check',
-    '--no-sandbox',
+    ...(shouldDisableSandbox() ? ['--no-sandbox'] : []),
     '--disable-dev-shm-usage',
     '--mute-audio',
     `--window-size=${options.viewport.width},${options.viewport.height}`,
